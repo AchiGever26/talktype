@@ -1,0 +1,57 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install
+        run: |
+          pip install -e .
+          pip install pyinstaller
+
+      - name: Get version from tag
+        id: version
+        shell: bash
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Build with PyInstaller
+        run: pyinstaller packaging/talktype.spec --noconfirm
+
+      - name: Build installer (Inno Setup)
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "C:\Program Files (x86)\Inno Setup 6\iscc.exe" /DAppVersion=${{ steps.version.outputs.version }} packaging\installer.iss
+
+      - name: Zip portable build
+        shell: pwsh
+        run: Compress-Archive -Path dist\TalkType -DestinationPath "TalkType-${{ steps.version.outputs.version }}-portable.zip"
+
+      - name: Checksums
+        shell: pwsh
+        run: |
+          $files = @("packaging\Output\TalkType-Setup-${{ steps.version.outputs.version }}.exe", "TalkType-${{ steps.version.outputs.version }}-portable.zip")
+          $lines = foreach ($f in $files) { "{0}  {1}" -f (Get-FileHash $f -Algorithm SHA256).Hash.ToLower(), (Split-Path $f -Leaf) }
+          $lines | Out-File -Encoding ascii SHA256SUMS.txt
+          Get-Content SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            packaging/Output/TalkType-Setup-${{ steps.version.outputs.version }}.exe
+            TalkType-${{ steps.version.outputs.version }}-portable.zip
+            SHA256SUMS.txt
+          generate_release_notes: true

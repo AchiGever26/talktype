@@ -1,0 +1,55 @@
+# PyInstaller spec: one-dir build (faster startup, fewer AV false positives).
+# Build:  pyinstaller packaging/talktype.spec
+import os
+from PyInstaller.utils.hooks import collect_dynamic_libs
+
+block_cipher = None
+here = os.path.dirname(os.path.abspath(SPECPATH)) if 'SPECPATH' in dir() else os.getcwd()
+src = os.path.join(SPECPATH, '..', 'src')
+
+a = Analysis(
+    [os.path.join(SPECPATH, '..', 'src', 'talktype', '__main__.py')],
+    pathex=[src],
+    binaries=collect_dynamic_libs('onnxruntime'),
+    datas=[
+        (os.path.join(src, 'talktype', 'resources'), 'talktype/resources'),
+    ],
+    hiddenimports=[
+        'pynput.keyboard._win32',
+        'pynput.mouse._win32',
+        'keyring.backends.Windows',
+    ],
+    excludes=[
+        'tkinter', 'matplotlib', 'IPython', 'jedi',
+        'PySide6.QtWebEngineCore', 'PySide6.QtWebEngineWidgets', 'PySide6.Qt3DCore',
+        'PySide6.Qt3DRender', 'PySide6.QtCharts', 'PySide6.QtMultimedia',
+        'PySide6.QtQml', 'PySide6.QtQuick', 'PySide6.QtQuick3D', 'PySide6.QtPdf',
+        'PySide6.QtDataVisualization', 'PySide6.QtWebChannel', 'PySide6.QtWebSockets',
+    ],
+    noarchive=False,
+)
+
+pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
+
+exe = EXE(
+    pyz,
+    a.scripts,
+    [],
+    exclude_binaries=True,
+    name='TalkType',
+    debug=False,
+    strip=False,
+    upx=False,  # UPX increases AV false positives
+    console=False,
+    version=os.path.join(SPECPATH, 'version_info.txt'),
+)
+
+coll = COLLECT(
+    exe,
+    a.binaries,
+    a.zipfiles,
+    a.datas,
+    strip=False,
+    upx=False,
+    name='TalkType',
+)

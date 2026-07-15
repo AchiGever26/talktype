@@ -1,0 +1,76 @@
+# TalkType 🎙️
+
+**Free, open-source voice dictation for Windows.** Hold a hotkey, speak, release — and clean, polished text appears at your cursor in any app.
+
+Inspired by the best of Wispr Flow, Glaido, and OpenFlow — but free forever, open source, and everything runs **locally on your PC**.
+
+## Features
+
+- **Dictate anywhere** — works in every app: email, Slack, Discord, VS Code, browsers, terminals
+- **Hold or toggle** — hold `Ctrl+Win` to talk (release to finish), or tap it to toggle; `Esc` cancels
+- **Best-in-class engines, picked per language**:
+  - **English** (+ 24 European languages): NVIDIA **Parakeet TDT v3** — faster and more accurate than Whisper large, at 1/5 the size
+  - **Hebrew (עברית)**: **ivrit.ai** fine-tuned Whisper — the best free Hebrew speech model, handles Hebrew-with-English naturally
+  - **99 other languages**: OpenAI **Whisper**
+- **Auto language detection** — dictate Hebrew one moment, English the next; each dictation is routed to the best engine automatically
+- **AI cleanup (built-in, offline)** — removes filler words ("um", "uh", "כאילו", "אה"), fixes punctuation and capitalization
+- **AI rewrite (optional)** — bring your own OpenAI/Anthropic/Groq API key for full LLM-powered rewriting of messy speech
+- **Custom dictionary** — teach it names and jargon ("pie side six" → "PySide6")
+- **Voice snippets** — say "my sign off" and your saved template is inserted; supports `{rest}`, `{date}`, `{time}`, `{clipboard}`
+- **Searchable history** — full-text search over past dictations, stored locally in SQLite
+- **No account. No telemetry. No subscription.**
+
+## Privacy
+
+Your audio **never leaves your machine**. Models run locally and work fully offline after the one-time download. The only feature that ever sends anything to the internet is the *optional* AI rewrite (off by default, uses your own API key, clearly labeled in settings).
+
+## Install
+
+1. Download `TalkType-Setup.exe` from the [latest release](../../releases/latest)
+2. Run it (no admin rights needed)
+3. The first-run wizard downloads the speech models for your languages (145 MB – 1.6 GB depending on choices)
+4. Hold `Ctrl+Win` and start talking
+
+> **SmartScreen note:** Windows may warn about an unknown publisher — TalkType is a new open-source project without a paid code-signing certificate. Click "More info" → "Run anyway", or build from source below. Every release is built publicly by GitHub Actions from this source, with SHA256 checksums attached.
+
+A portable ZIP (no installer) is also available on the releases page.
+
+## Requirements
+
+- Windows 10/11, 64-bit
+- 4 GB+ RAM (8 GB recommended for the Hebrew model)
+- No GPU needed — everything runs on CPU. (CUDA GPU is supported for extra speed: install CUDA 12 + cuDNN 9 and pick "cuda" in settings.)
+
+## Build from source
+
+```powershell
+git clone https://github.com/OWNER/talktype
+cd talktype
+python -m venv .venv
+.venv\Scripts\pip install -e .[dev]
+.venv\Scripts\python -m talktype
+```
+
+Run tests with `pytest`, lint with `ruff check src tests`.
+
+## How it works
+
+| Stage | Technology |
+|---|---|
+| Global hotkeys | pynput low-level keyboard hook |
+| Audio capture | sounddevice (WASAPI), 16 kHz mono |
+| Speech-to-text | Parakeet TDT v3 (ONNX int8) / faster-whisper (CTranslate2 int8) |
+| Language routing | Whisper language-ID pass per dictation |
+| Cleanup | Rule-based (offline) + optional LLM via your API key |
+| Text insertion | Clipboard-paste with save/restore (RTL-safe), or per-character Unicode typing |
+| UI | PySide6 tray app |
+
+## Known limitations
+
+- Text can't be injected into **elevated (admin) windows** — Windows blocks this by design. The text is copied to the clipboard instead.
+- Language auto-detection is per-dictation, not mid-sentence (mixed sentences like Hebrew-with-English-terms are handled fine by the models themselves).
+- The first dictation after startup takes a few extra seconds while the model loads.
+
+## License
+
+[MIT](LICENSE). PySide6 is used under LGPLv3 (dynamically linked). Speech models retain their upstream licenses: Parakeet (CC-BY-4.0), Whisper (MIT), ivrit.ai models (Apache-2.0 with attribution).
