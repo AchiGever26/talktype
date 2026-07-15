@@ -1,0 +1,487 @@
+"""Tabbed settings window. Changes apply immediately (hot-reload) via
+controller.apply_settings, which also persists to disk."""
+
+import dataclasses
+import logging
+
+from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QFormLayout,
+    QGroupBox,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QPlainTextEdit,
+    QProgressBar,
+    QPushButton,
+    QSpinBox,
+    QTableWidget,
+    QTableWidgetItem,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from talktype import __version__, audio, cleanup_llm, model_manager
+from talktype.dictionary import DictEntry
+from talktype.snippets import Snippet
+from talktype.ui.history_view import HistoryView
+from talktype.ui.hotkey_edit import HotkeyEdit
+
+log = logging.getLogger(__name__)
+
+LANGUAGE_CHOICES = [
+    ("Auto-detect", "auto"),
+    ("English", "en"),
+    ("עברית (Hebrew)", "he"),
+    ("Deutsch", "de"),
+    ("Español", "es"),
+    ("Français", "fr"),
+    ("Italiano", "it"),
+    ("Português", "pt"),
+    ("Русский", "ru"),
+    ("Українська", "uk"),
+    ("Polski", "pl"),
+    ("Nederlands", "nl"),
+    ("العربية", "ar"),
+    ("中文", "zh"),
+    ("日本語", "ja"),
+]
+
+
+class DownloadThread(QThread):
+    finished_ok = Signal(str)
+    failed = Signal(str, str)
+
+    def __init__(self, key: str):
+        super().__init__()
+        self.key = key
+
+    def run(self) -> None:
+        try:
+            model_manager.download_model(self.key)
+            self.finished_ok.emit(self.key)
+        except Exception as exc:
+            log.exception("Model download failed")
+            self.failed.emit(self.key, str(exc))
+
+
+class SettingsWindow(QWidget):
+    def __init__(self, controller):
+        super().__init__()
+        self.controller = controller
+        self.setWindowTitle("TalkType Settings")
+        self.resize(720, 540)
+        self._download_thread: DownloadThread | None = None
+
+        layout = QVBoxLayout(self)
+        self.tabs = QTabWidget()
+        layout.addWidget(self.tabs)
+
+        self.tabs.addTab(self._general_tab(), "General")
+        self.tabs.addTab(self._language_tab(), "Languages && Models")
+        self.tabs.addTab(self._cleanup_tab(), "Cleanup")
+        self.tabs.addTab(self._dictionary_tab(), "Dictionary")
+        self.tabs.addTab(self._snippets_tab(), "Snippets")
+        self.history_view = HistoryView(controller)
+        self.tabs.addTab(self.history_view, "History")
+        self.tabs.addTab(self._about_tab(), "About")
+
+    # ---- helpers ----
+
+    @property
+    def settings(self):
+        return self.controller.settings
+
+    def _apply(self, **changes) -> None:
+        new_settings = dataclasses.replace(self.settings, **changes)
+        self.controller.apply_settings(new_settings)
+
+    # ---- tabs ----
+
+    def _general_tab(self) -> QWidget:
+        tab = QWidget()
+        form = QFormLayout(tab)
+
+        self.hotkey_edit = HotkeyEdit(self.settings.hotkey)
+        self.hotkey_edit.combo_changed.connect(lambda c: self._apply(hotkey=c))
+        form.addRow("Dictation hotkey:", self.hotkey_edit)
+        form.addRow("", QLabel("Hold to talk, or tap quickly to toggle. Esc cancels."))
+
+        mode = QComboBox()
+        mode.addItem("Hold to talk (tap toggles)", "hold")
+        mode.addItem("Toggle only", "toggle")
+        mode.setCurrentIndex(0 if self.settings.hotkey_mode == "hold" else 1)
+        mode.currentIndexChanged.connect(lambda i: self._apply(hotkey_mode=mode.itemData(i)))
+        form.addRow("Hotkey mode:", mode)
+
+        mic = QComboBox()
+        mic.addItem("System default", None)
+        for name in audio.list_input_devices():
+            mic.addItem(name, name)
+        if self.settings.input_device:
+            idx = mic.findData(self.settings.input_device)
+            if idx >= 0:
+                mic.setCurrentIndex(idx)
+        mic.currentIndexChanged.connect(lambda i: self._apply(input_device=mic.itemData(i)))
+        form.addRow("Microphone:", mic)
+
+        method = QComboBox()
+        method.addItem("Paste (recommended)", "clipboard")
+        method.addItem("Type character-by-character", "typing")
+        method.setCurrentIndex(0 if self.settings.injection_method == "clipboard" else 1)
+        method.currentIndexChanged.connect(
+            lambda i: self._apply(injection_method=method.itemData(i))
+        )
+        form.addRow("Insert text by:", method)
+
+        indicator = QCheckBox("Show the on-screen recording indicator")
+        indicator.setChecked(self.settings.show_indicator)
+        indicator.toggled.connect(lambda v: self._apply(show_indicator=v))
+        form.addRow("", indicator)
+
+        startup = QCheckBox("Start TalkType when Windows starts")
+        startup.setChecked(self.settings.launch_at_startup)
+        startup.toggled.connect(lambda v: self._apply(launch_at_startup=v))
+        form.addRow("", startup)
+
+        history = QCheckBox("Keep a local history of dictations")
+        history.setChecked(self.settings.history_enabled)
+        history.toggled.connect(lambda v: self._apply(history_enabled=v))
+        form.addRow("", history)
+
+        retention = QSpinBox()
+        retention.setRange(0, 3650)
+        retention.setSpecialValueText("Forever")
+        retention.setSuffix(" days")
+        retention.setValue(self.settings.history_retention_days)
+        retention.valueChanged.connect(lambda v: self._apply(history_retention_days=v))
+        form.addRow("Keep history for:", retention)
+
+        return tab
+
+    def _language_tab(self) -> QWidget:
+        tab = QWidget()
+        layout = QVBoxLayout(tab)
+
+        form = QFormLayout()
+        lang = QComboBox()
+        for label, code in LANGUAGE_CHOICES:
+            lang.addItem(label, code)
+        idx = lang.findData(self.settings.language_mode)
+        lang.setCurrentIndex(idx if idx >= 0 else 0)
+        lang.currentIndexChanged.connect(lambda i: self._apply(language_mode=lang.itemData(i)))
+        form.addRow("Dictation language:", lang)
+        form.addRow(
+            "",
+            QLabel(
+                "Auto-detect figures out the language of each dictation and routes it\n"
+                "to the best engine: English → Parakeet, Hebrew → ivrit.ai, others → Whisper."
+            ),
+        )
+        layout.addLayout(form)
+
+        group = QGroupBox("Models on this PC")
+        vbox = QVBoxLayout(group)
+        self.model_table = QTableWidget(0, 4)
+        self.model_table.setHorizontalHeaderLabels(["Model", "Languages", "Download", "Status"])
+        self.model_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        self.model_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.model_table.setSelectionBehavior(QTableWidget.SelectRows)
+        vbox.addWidget(self.model_table)
+
+        buttons = QHBoxLayout()
+        self.download_btn = QPushButton("Download selected")
+        self.download_btn.clicked.connect(self._download_selected)
+        delete_btn = QPushButton("Delete selected")
+        delete_btn.clicked.connect(self._delete_selected_model)
+        buttons.addWidget(self.download_btn)
+        buttons.addWidget(delete_btn)
+        buttons.addStretch()
+        vbox.addLayout(buttons)
+        self.download_progress = QProgressBar()
+        self.download_progress.setRange(0, 0)
+        self.download_progress.hide()
+        vbox.addWidget(self.download_progress)
+        layout.addWidget(group)
+
+        self._refresh_model_table()
+        return tab
+
+    def _refresh_model_table(self) -> None:
+        self.model_table.setRowCount(0)
+        for info in model_manager.AVAILABLE_MODELS:
+            row = self.model_table.rowCount()
+            self.model_table.insertRow(row)
+            self.model_table.setItem(row, 0, QTableWidgetItem(info.label))
+            self.model_table.setItem(row, 1, QTableWidgetItem(info.languages))
+            self.model_table.setItem(row, 2, QTableWidgetItem(info.approx_download))
+            downloaded = model_manager.is_downloaded(info.key)
+            size = model_manager.disk_usage(info.key)
+            status = f"Installed ({size // 1_000_000} MB)" if downloaded else "Not downloaded"
+            item = QTableWidgetItem(status)
+            item.setData(Qt.UserRole, info.key)
+            self.model_table.setItem(row, 3, item)
+
+    def _selected_model_key(self) -> str | None:
+        row = self.model_table.currentRow()
+        if row < 0:
+            return None
+        return self.model_table.item(row, 3).data(Qt.UserRole)
+
+    def _download_selected(self) -> None:
+        key = self._selected_model_key()
+        if not key or self._download_thread is not None:
+            return
+        self.download_btn.setEnabled(False)
+        self.download_progress.show()
+        self._download_thread = DownloadThread(key)
+        self._download_thread.finished_ok.connect(self._download_done)
+        self._download_thread.failed.connect(self._download_failed)
+        self._download_thread.start()
+
+    def _download_done(self, key: str) -> None:
+        self._download_thread = None
+        self.download_btn.setEnabled(True)
+        self.download_progress.hide()
+        self._refresh_model_table()
+
+    def _download_failed(self, key: str, error: str) -> None:
+        self._download_thread = None
+        self.download_btn.setEnabled(True)
+        self.download_progress.hide()
+        QMessageBox.warning(self, "Download failed", f"Could not download {key}:\n{error}")
+
+    def _delete_selected_model(self) -> None:
+        key = self._selected_model_key()
+        if key:
+            model_manager.delete_model(key)
+            self._refresh_model_table()
+
+    def _cleanup_tab(self) -> QWidget:
+        tab = QWidget()
+        form = QFormLayout(tab)
+
+        enabled = QCheckBox("Clean up transcriptions (recommended)")
+        enabled.setChecked(self.settings.cleanup_enabled)
+        enabled.toggled.connect(lambda v: self._apply(cleanup_enabled=v))
+        form.addRow("", enabled)
+
+        fillers = QCheckBox('Remove filler words ("um", "uh", "you know", "אה", "כאילו"…)')
+        fillers.setChecked(self.settings.remove_fillers)
+        fillers.toggled.connect(lambda v: self._apply(remove_fillers=v))
+        form.addRow("", fillers)
+
+        casing = QCheckBox("Fix sentence capitalization")
+        casing.setChecked(self.settings.fix_casing)
+        casing.toggled.connect(lambda v: self._apply(fix_casing=v))
+        form.addRow("", casing)
+
+        spoken = QCheckBox('Spoken punctuation ("new line", "question mark"…)')
+        spoken.setChecked(self.settings.spoken_punctuation)
+        spoken.toggled.connect(lambda v: self._apply(spoken_punctuation=v))
+        form.addRow("", spoken)
+
+        trailing = QComboBox()
+        trailing.addItem("Keep trailing period", "keep")
+        trailing.addItem("Remove trailing period", "strip")
+        trailing.addItem("Smart (remove on short messages)", "smart")
+        idx = trailing.findData(self.settings.trailing_period)
+        trailing.setCurrentIndex(idx if idx >= 0 else 0)
+        trailing.currentIndexChanged.connect(
+            lambda i: self._apply(trailing_period=trailing.itemData(i))
+        )
+        form.addRow("Trailing period:", trailing)
+
+        group = QGroupBox("AI rewrite (optional — uses your own API key)")
+        gform = QFormLayout(group)
+        gform.addRow(
+            QLabel(
+                "Sends the transcript to the provider you choose to rewrite messy speech.\n"
+                "This is the ONLY feature that sends text over the internet. Off by default."
+            )
+        )
+        llm_enabled = QCheckBox("Enable AI rewrite")
+        llm_enabled.setChecked(self.settings.llm_enabled)
+        llm_enabled.toggled.connect(lambda v: self._apply(llm_enabled=v))
+        gform.addRow("", llm_enabled)
+
+        provider = QComboBox()
+        for name in ("openai", "anthropic", "groq"):
+            provider.addItem(name.capitalize(), name)
+        idx = provider.findData(self.settings.llm_provider)
+        provider.setCurrentIndex(idx if idx >= 0 else 0)
+        provider.currentIndexChanged.connect(
+            lambda i: self._apply(llm_provider=provider.itemData(i))
+        )
+        gform.addRow("Provider:", provider)
+
+        model = QLineEdit(self.settings.llm_model)
+        model.setPlaceholderText("Leave empty for the provider default")
+        model.editingFinished.connect(lambda: self._apply(llm_model=model.text().strip()))
+        gform.addRow("Model:", model)
+
+        key_edit = QLineEdit()
+        key_edit.setEchoMode(QLineEdit.Password)
+        key_edit.setPlaceholderText("Stored in Windows Credential Manager")
+        if cleanup_llm.get_api_key(self.settings.llm_provider):
+            key_edit.setPlaceholderText("•••••••• (key saved — type to replace)")
+        save_key = QPushButton("Save key")
+
+        def _save_key():
+            cleanup_llm.set_api_key(provider.currentData(), key_edit.text().strip())
+            key_edit.clear()
+            key_edit.setPlaceholderText("•••••••• (key saved — type to replace)")
+
+        save_key.clicked.connect(_save_key)
+        row = QHBoxLayout()
+        row.addWidget(key_edit)
+        row.addWidget(save_key)
+        holder = QWidget()
+        holder.setLayout(row)
+        gform.addRow("API key:", holder)
+
+        prompt = QPlainTextEdit(self.settings.llm_prompt)
+        prompt.setFixedHeight(70)
+        prompt.textChanged.connect(lambda: self._apply(llm_prompt=prompt.toPlainText()))
+        gform.addRow("Rewrite prompt:", prompt)
+
+        form.addRow(group)
+        return tab
+
+    def _dictionary_tab(self) -> QWidget:
+        tab = QWidget()
+        layout = QVBoxLayout(tab)
+        layout.addWidget(
+            QLabel(
+                "Teach TalkType names and jargon. 'Sounds like' lists what the engines\n"
+                'mistakenly hear, e.g. phrase "PySide6" sounds like "pie side six".'
+            )
+        )
+        self.dict_table = QTableWidget(0, 3)
+        self.dict_table.setHorizontalHeaderLabels(["Phrase", "Sounds like (comma-separated)", "Replace with (optional)"])
+        self.dict_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        layout.addWidget(self.dict_table)
+
+        buttons = QHBoxLayout()
+        add_btn = QPushButton("Add")
+        add_btn.clicked.connect(lambda: self.dict_table.insertRow(self.dict_table.rowCount()))
+        remove_btn = QPushButton("Remove selected")
+        remove_btn.clicked.connect(lambda: self.dict_table.removeRow(self.dict_table.currentRow()))
+        save_btn = QPushButton("Save dictionary")
+        save_btn.clicked.connect(self._save_dictionary)
+        buttons.addWidget(add_btn)
+        buttons.addWidget(remove_btn)
+        buttons.addStretch()
+        buttons.addWidget(save_btn)
+        layout.addLayout(buttons)
+
+        self._load_dictionary()
+        return tab
+
+    def _load_dictionary(self) -> None:
+        self.dict_table.setRowCount(0)
+        for entry in self.controller.dictionary.entries:
+            row = self.dict_table.rowCount()
+            self.dict_table.insertRow(row)
+            self.dict_table.setItem(row, 0, QTableWidgetItem(entry.phrase))
+            self.dict_table.setItem(row, 1, QTableWidgetItem(", ".join(entry.sounds_like)))
+            self.dict_table.setItem(row, 2, QTableWidgetItem(entry.replacement))
+
+    def _save_dictionary(self) -> None:
+        entries = []
+        for row in range(self.dict_table.rowCount()):
+            def cell(col, row=row):
+                item = self.dict_table.item(row, col)
+                return item.text().strip() if item else ""
+
+            phrase = cell(0)
+            if not phrase:
+                continue
+            sounds_like = [s.strip() for s in cell(1).split(",") if s.strip()]
+            entries.append(DictEntry(phrase=phrase, sounds_like=sounds_like, replacement=cell(2)))
+        self.controller.dictionary.entries = entries
+        self.controller.dictionary.save()
+
+    def _snippets_tab(self) -> QWidget:
+        tab = QWidget()
+        layout = QVBoxLayout(tab)
+        layout.addWidget(
+            QLabel(
+                'Say the trigger phrase to insert the template. Placeholders: {rest} (words\n'
+                'spoken after the trigger), {date}, {time}, {clipboard}.'
+            )
+        )
+        self.snip_table = QTableWidget(0, 2)
+        self.snip_table.setHorizontalHeaderLabels(["Trigger phrase", "Template"])
+        self.snip_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
+        layout.addWidget(self.snip_table)
+
+        buttons = QHBoxLayout()
+        add_btn = QPushButton("Add")
+        add_btn.clicked.connect(lambda: self.snip_table.insertRow(self.snip_table.rowCount()))
+        remove_btn = QPushButton("Remove selected")
+        remove_btn.clicked.connect(lambda: self.snip_table.removeRow(self.snip_table.currentRow()))
+        save_btn = QPushButton("Save snippets")
+        save_btn.clicked.connect(self._save_snippets)
+        buttons.addWidget(add_btn)
+        buttons.addWidget(remove_btn)
+        buttons.addStretch()
+        buttons.addWidget(save_btn)
+        layout.addLayout(buttons)
+
+        self._load_snippets()
+        return tab
+
+    def _load_snippets(self) -> None:
+        self.snip_table.setRowCount(0)
+        for snippet in self.controller.snippets.items:
+            row = self.snip_table.rowCount()
+            self.snip_table.insertRow(row)
+            self.snip_table.setItem(row, 0, QTableWidgetItem(snippet.trigger))
+            self.snip_table.setItem(row, 1, QTableWidgetItem(snippet.template))
+
+    def _save_snippets(self) -> None:
+        items = []
+        for row in range(self.snip_table.rowCount()):
+            trigger_item = self.snip_table.item(row, 0)
+            template_item = self.snip_table.item(row, 1)
+            trigger = trigger_item.text().strip() if trigger_item else ""
+            template = template_item.text() if template_item else ""
+            if trigger and template:
+                items.append(Snippet(trigger=trigger, template=template))
+        self.controller.snippets.items = items
+        self.controller.snippets.save()
+
+    def _about_tab(self) -> QWidget:
+        tab = QWidget()
+        layout = QVBoxLayout(tab)
+        label = QLabel(
+            f"<h2>TalkType {__version__}</h2>"
+            "<p>Free, open-source voice dictation for Windows.</p>"
+            "<p>Transcription runs entirely on this PC. Audio never leaves your machine.<br>"
+            "The optional AI rewrite feature (off by default) is the only thing that ever<br>"
+            "sends text to the internet, using your own API key.</p>"
+            "<p>Engines: NVIDIA Parakeet TDT v3 (English + European), ivrit.ai Whisper (Hebrew),<br>"
+            "OpenAI Whisper via faster-whisper (99 languages).</p>"
+            "<p>MIT license.</p>"
+        )
+        label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        layout.addWidget(label)
+        layout.addStretch()
+        return tab
+
+    # ---- entry points from the tray ----
+
+    def show_and_raise(self) -> None:
+        self.show()
+        self.raise_()
+        self.activateWindow()
+
+    def show_history_tab(self) -> None:
+        self.tabs.setCurrentWidget(self.history_view)
+        self.show_and_raise()

@@ -1,0 +1,67 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "talktype"
+dynamic = ["version"]
+description = "Free, open-source voice dictation for Windows. Hold a hotkey, speak, and clean text appears at your cursor."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "TalkType contributors" }]
+keywords = ["dictation", "speech-to-text", "whisper", "parakeet", "voice-typing", "windows"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Win32 (MS Windows)",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: Microsoft :: Windows :: Windows 10",
+    "Operating System :: Microsoft :: Windows :: Windows 11",
+    "Programming Language :: Python :: 3",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
+dependencies = [
+    "PySide6>=6.6",
+    "faster-whisper>=1.0",
+    "onnx-asr[cpu,hub]>=0.5",
+    "sounddevice>=0.4.6",
+    "pynput>=1.7.6",
+    "pywin32>=306; sys_platform == 'win32'",
+    "numpy>=1.24",
+    "keyring>=24",
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "ruff>=0.4",
+]
+
+[project.urls]
+Homepage = "https://github.com/OWNER/talktype"
+Issues = "https://github.com/OWNER/talktype/issues"
+
+[project.gui-scripts]
+talktype = "talktype.__main__:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "talktype.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+talktype = ["resources/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = ["E501"]

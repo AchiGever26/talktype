@@ -1,0 +1,103 @@
+"""Settings model with JSON persistence in %APPDATA%\\TalkType\\settings.json."""
+
+import dataclasses
+import json
+import logging
+import os
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from talktype import paths
+
+log = logging.getLogger(__name__)
+
+SETTINGS_VERSION = 1
+
+
+@dataclass
+class Settings:
+    version: int = SETTINGS_VERSION
+
+    # Hotkeys. Combos are '+'-joined pynput-style key names, e.g. "ctrl+cmd".
+    hotkey: str = "ctrl+cmd"
+    hotkey_mode: str = "hold"  # "hold" (tap toggles, hold is push-to-talk) or "toggle"
+
+    # Audio
+    input_device: str | None = None  # None = system default; else device name
+    max_recording_seconds: int = 300
+
+    # Language / engines
+    language_mode: str = "auto"  # "auto" or a language code like "en", "he"
+    english_engine: str = "parakeet"  # "parakeet" or "whisper"
+    hebrew_engine: str = "ivrit"  # "ivrit" or "whisper"
+    whisper_model: str = "base"  # fallback/multilingual model size
+    device: str = "auto"  # "auto", "cpu", "cuda"
+    enabled_languages: list[str] = field(default_factory=lambda: ["en"])
+
+    # Cleanup
+    cleanup_enabled: bool = True
+    remove_fillers: bool = True
+    fix_casing: bool = True
+    spoken_punctuation: bool = False
+    trailing_period: str = "keep"  # "keep", "strip", "smart"
+    custom_fillers: list[str] = field(default_factory=list)
+
+    # LLM cleanup (opt-in, BYO key)
+    llm_enabled: bool = False
+    llm_provider: str = "openai"  # "openai", "anthropic", "groq"
+    llm_model: str = ""  # empty = provider default
+    llm_prompt: str = (
+        "Rewrite this dictated text: fix grammar and punctuation, remove filler words "
+        "and false starts, preserve the meaning and the language. Output only the "
+        "rewritten text."
+    )
+
+    # Injection
+    injection_method: str = "clipboard"  # "clipboard" or "typing"
+    paste_delay_ms: int = 150
+
+    # History
+    history_enabled: bool = True
+    history_retention_days: int = 0  # 0 = keep forever
+
+    # UI
+    play_sounds: bool = True
+    show_indicator: bool = True
+    launch_at_startup: bool = False
+    onboarding_done: bool = False
+
+
+def load() -> Settings:
+    path = paths.settings_file()
+    defaults = Settings()
+    if not path.exists():
+        return defaults
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        log.exception("Failed to read settings; using defaults")
+        return defaults
+    known = {f.name for f in dataclasses.fields(Settings)}
+    kwargs = {k: v for k, v in data.items() if k in known}
+    try:
+        return Settings(**kwargs)
+    except TypeError:
+        log.exception("Settings file has invalid values; using defaults")
+        return defaults
+
+
+def save(settings: Settings, path: Path | None = None) -> None:
+    path = path or paths.settings_file()
+    data = json.dumps(dataclasses.asdict(settings), indent=2, ensure_ascii=False)
+    fd, tmp = tempfile.mkstemp(dir=str(path.parent), suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(data)
+        os.replace(tmp, path)
+    except OSError:
+        log.exception("Failed to save settings")
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
