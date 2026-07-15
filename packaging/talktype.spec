@@ -1,7 +1,7 @@
 # PyInstaller spec: one-dir build (faster startup, fewer AV false positives).
 # Build:  pyinstaller packaging/talktype.spec
 import os
-from PyInstaller.utils.hooks import collect_dynamic_libs
+from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, copy_metadata
 
 block_cipher = None
 here = os.path.dirname(os.path.abspath(SPECPATH)) if 'SPECPATH' in dir() else os.getcwd()
@@ -13,6 +13,12 @@ a = Analysis(
     binaries=collect_dynamic_libs('onnxruntime'),
     datas=[
         (os.path.join(src, 'talktype', 'resources'), 'talktype/resources'),
+        # These packages read their own version via importlib.metadata at runtime.
+        *collect_data_files('onnx_asr'),
+        *collect_data_files('faster_whisper'),  # bundles the Silero VAD model
+        *copy_metadata('onnx-asr'),
+        *copy_metadata('faster-whisper'),
+        *copy_metadata('onnxruntime'),
     ],
     hiddenimports=[
         'pynput.keyboard._win32',
