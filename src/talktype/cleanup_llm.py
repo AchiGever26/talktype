@@ -55,7 +55,14 @@ def set_api_key(provider: str, key: str) -> None:
             pass
 
 
-def _openai_style(base_url: str, api_key: str, model: str, system: str, text: str) -> str:
+def _openai_style(
+    base_url: str,
+    api_key: str,
+    model: str,
+    system: str,
+    text: str,
+    timeout: float = TIMEOUT_SECONDS,
+) -> str:
     resp = httpx.post(
         f"{base_url}/chat/completions",
         headers={"Authorization": f"Bearer {api_key}"},
@@ -67,7 +74,7 @@ def _openai_style(base_url: str, api_key: str, model: str, system: str, text: st
             ],
             "temperature": 0.2,
         },
-        timeout=TIMEOUT_SECONDS,
+        timeout=timeout,
     )
     resp.raise_for_status()
     return resp.json()["choices"][0]["message"]["content"].strip()
@@ -105,7 +112,10 @@ def rewrite(text: str, settings: Settings) -> str:
     try:
         if provider == "ollama":
             base = settings.llm_ollama_url.rstrip("/")
-            return _openai_style(f"{base}/v1", api_key, model, settings.llm_prompt, text)
+            # Local models cold-load into RAM on the first call; allow extra time.
+            return _openai_style(
+                f"{base}/v1", api_key, model, settings.llm_prompt, text, timeout=30.0
+            )
         if provider == "openai":
             return _openai_style("https://api.openai.com/v1", api_key, model, settings.llm_prompt, text)
         if provider == "groq":
