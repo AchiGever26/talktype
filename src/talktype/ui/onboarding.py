@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QLabel,
     QProgressBar,
+    QPushButton,
     QTextEdit,
     QVBoxLayout,
     QWizard,
@@ -87,19 +88,34 @@ class DownloadPage(QWizardPage):
         self.setSubTitle("This is a one-time download. TalkType works fully offline afterwards.")
         layout = QVBoxLayout(self)
         self.status = QLabel("Preparing…")
+        self.status.setWordWrap(True)
         layout.addWidget(self.status)
         self.bar = QProgressBar()
         self.bar.setRange(0, 0)
         layout.addWidget(self.bar)
+        self.retry_btn = QPushButton("Retry download")
+        self.retry_btn.hide()
+        self.retry_btn.clicked.connect(self._start_download)
+        layout.addWidget(self.retry_btn)
         layout.addStretch()
         self._thread: _DownloadThread | None = None
         self._complete = False
 
     def initializePage(self) -> None:
+        self._start_download()
+
+    def _start_download(self) -> None:
+        if self._thread is not None and self._thread.isRunning():
+            return
         keys = [k for k in self.language_page.model_keys() if not model_manager.is_downloaded(k)]
         if not keys:
             self._finish(True, "")
             return
+        self.retry_btn.hide()
+        self._complete = False
+        self.completeChanged.emit()
+        self.bar.setRange(0, 0)
+        self.status.setText("Starting download…")
         self._thread = _DownloadThread(keys)
         self._thread.progress_text.connect(self.status.setText)
         self._thread.done.connect(self._finish)
@@ -110,8 +126,9 @@ class DownloadPage(QWizardPage):
         self.bar.setRange(0, 1)
         self.bar.setValue(1 if ok else 0)
         self.status.setText(
-            "All models ready!" if ok else f"Download failed: {error}\nCheck your connection and go Back to retry."
+            "All models ready!" if ok else f"Download failed: {error}"
         )
+        self.retry_btn.setVisible(not ok)
         self.completeChanged.emit()
 
     def isComplete(self) -> bool:
@@ -194,6 +211,8 @@ class OnboardingWizard(QWizard):
         self.finished.connect(self._on_finished)
 
     def _on_finished(self, result: int) -> None:
+        if result != QWizard.DialogCode.Accepted:
+            return  # cancelled — show the wizard again next launch
         langs = self.language_page.enabled_languages()
         enabled = [lang for lang in langs if lang != "*"] or ["en"]
         new_settings = dataclasses.replace(

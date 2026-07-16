@@ -2,6 +2,7 @@
 
 import ctypes
 import logging
+import os
 import sys
 
 log = logging.getLogger(__name__)
@@ -17,6 +18,14 @@ def acquire_single_instance() -> bool:
 
 
 def main() -> int:
+    # In a windowed app (pythonw / PyInstaller console=False) stdout/stderr are None.
+    # Libraries like tqdm/huggingface_hub write progress bars to them and crash.
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
+    os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
+
     from talktype.logging_setup import setup_logging
 
     setup_logging()
