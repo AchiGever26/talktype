@@ -63,8 +63,14 @@ def parse_combo(combo: str) -> set:
 
 
 def _canonical(key):
-    if isinstance(key, keyboard.KeyCode) and key.char:
-        return keyboard.KeyCode.from_char(key.char.lower())
+    if isinstance(key, keyboard.KeyCode):
+        # With Ctrl held, Windows reports letters as control chars ('l' -> '\x0c'),
+        # so prefer the virtual-key code for letters and digits.
+        vk = getattr(key, "vk", None)
+        if vk is not None and (0x41 <= vk <= 0x5A or 0x30 <= vk <= 0x39):
+            return keyboard.KeyCode.from_char(chr(vk).lower())
+        if key.char:
+            return keyboard.KeyCode.from_char(key.char.lower())
     return _CANONICAL.get(key, key)
 
 
