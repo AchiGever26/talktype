@@ -41,7 +41,9 @@ class Tray(QSystemTrayIcon):
         self._icons = {state: _mic_icon(color) for state, color in STATE_COLORS.items()}
         self.set_state("idle")
 
-        menu = QMenu()
+        # The menu must be kept as an attribute: setContextMenu does not take
+        # ownership, and a local would be garbage-collected -> dead tray icon.
+        menu = self._menu = QMenu()
         self._toggle_action = menu.addAction("Start dictation")
         self._toggle_action.triggered.connect(self.toggle_requested)
         menu.addSeparator()
@@ -68,7 +70,10 @@ class Tray(QSystemTrayIcon):
             )
 
     def _on_activated(self, reason) -> None:
-        if reason == QSystemTrayIcon.ActivationReason.DoubleClick:
+        if reason in (
+            QSystemTrayIcon.ActivationReason.Trigger,  # single left-click
+            QSystemTrayIcon.ActivationReason.DoubleClick,
+        ):
             self.settings_requested.emit()
 
     def toast(self, title: str, message: str, error: bool = False) -> None:

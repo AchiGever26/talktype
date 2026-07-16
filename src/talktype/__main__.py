@@ -13,8 +13,11 @@ MUTEX_NAME = "TalkType-SingleInstance"
 
 def acquire_single_instance() -> bool:
     """Create a named mutex; return False if another instance holds it."""
-    ctypes.windll.kernel32.CreateMutexW(None, False, MUTEX_NAME)
-    return ctypes.windll.kernel32.GetLastError() != ERROR_ALREADY_EXISTS
+    # use_last_error is required: plain windll.GetLastError() can be clobbered
+    # by ctypes' own intervening calls and report stale values.
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateMutexW(None, False, MUTEX_NAME)
+    return ctypes.get_last_error() != ERROR_ALREADY_EXISTS
 
 
 def main() -> int:
