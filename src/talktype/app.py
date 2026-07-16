@@ -255,9 +255,16 @@ class DictationController(QObject):
 
 
 def run_app() -> int:
+    from PySide6.QtGui import QIcon
+
+    from talktype import paths
+
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
     app.setApplicationName("TalkType")
+    icon_path = paths.assets_dir() / "icon.ico"
+    if icon_path.exists():
+        app.setWindowIcon(QIcon(str(icon_path)))
 
     settings = config.load()
     controller = DictationController(settings)

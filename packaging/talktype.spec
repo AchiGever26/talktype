@@ -13,6 +13,7 @@ a = Analysis(
     binaries=collect_dynamic_libs('onnxruntime'),
     datas=[
         (os.path.join(src, 'talktype', 'resources'), 'talktype/resources'),
+        (os.path.join(SPECPATH, '..', 'assets', 'icon.ico'), 'assets'),
         # These packages read their own version via importlib.metadata at runtime.
         *collect_data_files('onnx_asr'),
         *collect_data_files('faster_whisper'),  # bundles the Silero VAD model
@@ -47,6 +48,7 @@ exe = EXE(
     strip=False,
     upx=False,  # UPX increases AV false positives
     console=False,
+    icon=os.path.join(SPECPATH, '..', 'assets', 'icon.ico'),
     version=os.path.join(SPECPATH, 'version_info.txt'),
 )
 
