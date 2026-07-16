@@ -11,6 +11,7 @@ surrogate pairs), for apps that block paste.
 
 import ctypes
 import logging
+import threading
 import time
 from ctypes import wintypes
 
@@ -49,18 +50,35 @@ VK_RETURN = 0x0D
 MODIFIER_VKS = [VK_CONTROL, VK_SHIFT, VK_MENU, VK_LWIN, VK_RWIN]
 
 
+ULONG_PTR = ctypes.c_size_t
+
+
 class KEYBDINPUT(ctypes.Structure):
     _fields_ = [
         ("wVk", wintypes.WORD),
         ("wScan", wintypes.WORD),
         ("dwFlags", wintypes.DWORD),
         ("time", wintypes.DWORD),
-        ("dwExtraInfo", ctypes.POINTER(ctypes.c_ulong)),
+        ("dwExtraInfo", ULONG_PTR),
+    ]
+
+
+class MOUSEINPUT(ctypes.Structure):
+    # Required even though we never send mouse events: SendInput validates
+    # cbSize against the FULL union, and MOUSEINPUT is its largest member.
+    # Without it sizeof(INPUT) is wrong and SendInput rejects every event.
+    _fields_ = [
+        ("dx", wintypes.LONG),
+        ("dy", wintypes.LONG),
+        ("mouseData", wintypes.DWORD),
+        ("dwFlags", wintypes.DWORD),
+        ("time", wintypes.DWORD),
+        ("dwExtraInfo", ULONG_PTR),
     ]
 
 
 class _INPUT_UNION(ctypes.Union):
-    _fields_ = [("ki", KEYBDINPUT)]
+    _fields_ = [("ki", KEYBDINPUT), ("mi", MOUSEINPUT)]
 
 
 class INPUT(ctypes.Structure):
@@ -74,7 +92,7 @@ def _send_inputs(events: list[tuple[int, int, int]]) -> None:
     array = (INPUT * len(events))()
     for i, (vk, scan, flags) in enumerate(events):
         array[i].type = INPUT_KEYBOARD
-        array[i].union.ki = KEYBDINPUT(vk, scan, flags, 0, None)
+        array[i].union.ki = KEYBDINPUT(vk, scan, flags, 0, 0)
     sent = user32.SendInput(len(events), array, ctypes.sizeof(INPUT))
     if sent != len(events):
         log.warning("SendInput sent %d/%d events", sent, len(events))
@@ -150,7 +168,15 @@ def _paste_keystroke() -> None:
     )
 
 
+_restore_timer: threading.Timer | None = None
+
+
 def inject_via_clipboard(text: str, paste_delay_ms: int = 150) -> bool:
+    global _restore_timer
+    if _restore_timer is not None:
+        # A new injection supersedes the pending restore of the previous one.
+        _restore_timer.cancel()
+        _restore_timer = None
     saved = get_clipboard_text()
     if not set_clipboard_text(text):
         log.error("Could not write to clipboard")
@@ -159,7 +185,13 @@ def inject_via_clipboard(text: str, paste_delay_ms: int = 150) -> bool:
     _paste_keystroke()
     time.sleep(max(paste_delay_ms, 50) / 1000)
     if saved:
-        set_clipboard_text(saved)
+        # Restore on a timer, not inline: slow apps (Word, remote desktops)
+        # read the clipboard well after Ctrl+V, and restoring too early makes
+        # them paste the OLD clipboard content.
+        delay = max(paste_delay_ms * 4, 1000) / 1000
+        _restore_timer = threading.Timer(delay, set_clipboard_text, args=(saved,))
+        _restore_timer.daemon = True
+        _restore_timer.start()
     return True
 
 
