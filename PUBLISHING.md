@@ -57,11 +57,35 @@ For the next release: bump `__version__` in `src/talktype/__init__.py` and
 - Once stable, submit to **winget** so users can `winget install talktype`
   (https://github.com/microsoft/winget-pkgs — there's a wizard: `wingetcreate new`)
 
-## About the SmartScreen warning
+## Submitting to winget (free, one-time ~20 min)
 
-Unsigned .exes show "Windows protected your PC" until the file builds download
-reputation. Options, in order of practicality:
-1. Live with it — the README explains it; reputation accrues as downloads grow
-2. Apply for **free open-source code signing** at [SignPath.io](https://signpath.io/open-source) —
-   they sign OSS releases at no cost
-3. Azure Trusted Signing (~$10/month) if the project takes off
+Winget accepts unsigned installers (verified by hash), so this works before code signing.
+
+1. `winget install Microsoft.WingetCreate`
+2. `wingetcreate new https://github.com/AchiGever26/talktype/releases/download/v0.1.0/TalkType-Setup-0.1.0.exe`
+3. Prompts: identifier `AchiGever26.TalkType`, version `0.1.0`, publisher `AchiGever26`,
+   name `TalkType`, license `MIT`, moniker `talktype`, short description.
+4. Say yes to submit — it authorizes GitHub in the browser and opens a PR to
+   `microsoft/winget-pkgs`. Sign the CLA when the bot comments. Merge takes ~1-3 days.
+5. Users can then run: `winget install talktype`
+
+Each future release: 
+`wingetcreate update AchiGever26.TalkType --version X.Y.Z --urls <installer URL> --submit`
+
+## Code signing via SignPath Foundation (free for OSS)
+
+Removes the SmartScreen "unknown publisher" warning. TalkType meets their criteria
+(OSI license, released, documented, maintained, no proprietary code).
+
+1. Apply at https://signpath.io/solutions/open-source-community ("Apply now"):
+   project URL, MIT license, description, your maintainer role.
+2. Review takes days to a couple of weeks.
+3. On approval you get an org + project slug + API token. Notes:
+   - The Windows "Publisher" will read **SignPath Foundation** (they hold the cert).
+   - Their terms require the download page to say binaries are signed by SignPath
+     Foundation (one line in the README).
+4. Then: add the SignPath GitHub Action to `release.yml` (submit unsigned installer →
+   signed exe comes back → attach to release) and put the API token in the repo's
+   Actions secrets (Settings → Secrets and variables → Actions).
+
+Interim alternative if ever needed: Azure Trusted Signing (~$10/month).
