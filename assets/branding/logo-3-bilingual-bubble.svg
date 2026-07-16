@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 100">
+  <path d="M10 10 h84 a10 10 0 0 1 10 10 v40 a10 10 0 0 1 -10 10 h-52 l-16 16 v-16 h-16 a10 10 0 0 1 -10 -10 v-40 a10 10 0 0 1 10 -10 z" fill="#3b7dd8"/>
+  <text x="32" y="50" font-family="Segoe UI, sans-serif" font-weight="600" font-size="26" fill="#ffffff">T</text>
+  <line x1="54" y1="26" x2="54" y2="54" stroke="#ffffff" stroke-width="2" opacity="0.6"/>
+  <text x="64" y="50" font-family="Segoe UI, sans-serif" font-weight="600" font-size="26" fill="#ffffff">א</text>
+  <text x="130" y="57" font-family="Segoe UI, sans-serif" font-weight="600" font-size="34" fill="#3b7dd8">Talk<tspan fill="#1d4f8c">Type</tspan></text>
+</svg>
