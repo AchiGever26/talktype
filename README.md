@@ -4,7 +4,7 @@
 
 **Free, open-source voice dictation for Windows.** Hold a hotkey, speak, release — and clean, polished text appears at your cursor in any app.
 
-Inspired by the best of Wispr Flow, Glaido, and OpenFlow — but free forever, open source, and everything runs **locally on your PC**.
+Inspired by the best of OpenFlow and Wispr Flow but free forever, open source, and everything runs **locally on your PC**.
 
 ## Features
 
