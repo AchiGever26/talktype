@@ -41,6 +41,14 @@ Your audio **never leaves your machine**. Models run locally and work fully offl
 
 A portable ZIP (no installer) is also available on the releases page.
 
+## Code signing
+
+TalkType release binaries are code-signed through the [SignPath Foundation](https://signpath.org)'s free code signing program for open-source projects. The publisher shown by Windows is "SignPath Foundation", which holds the certificate on behalf of the project.
+
+## Privacy
+
+See [PRIVACY.md](PRIVACY.md). In short: audio and transcriptions never leave your machine; there is no telemetry; the only feature that can send text online is the optional, off-by-default AI rewrite when set to a cloud provider.
+
 ## Requirements
 
 - Windows 10/11, 64-bit
