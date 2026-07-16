@@ -1,4 +1,6 @@
-# TalkType 🎙️
+<p align="center">
+  <img src="assets/branding/logo.svg" alt="TalkType" width="340">
+</p>
 
 **Free, open-source voice dictation for Windows.** Hold a hotkey, speak, release — and clean, polished text appears at your cursor in any app.
 

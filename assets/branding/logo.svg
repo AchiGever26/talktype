@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 400">
+  <defs>
+    <linearGradient id="tgrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2e6fd0"/>
+      <stop offset="1" stop-color="#1d4f8c"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="20" y="30" width="250" height="90" rx="22" fill="url(#tgrad)"/>
+  <path d="M105 118 h80 v50 q0 26 -18 26 h-44 q-18 0 -18 -26 z" fill="url(#tgrad)"/>
+
+  <g stroke="#ffffff" stroke-width="6" stroke-linecap="round">
+    <line x1="50" y1="72" x2="50" y2="78"/>
+    <line x1="68" y1="70" x2="68" y2="80"/>
+    <line x1="86" y1="62" x2="86" y2="88"/>
+    <line x1="104" y1="55" x2="104" y2="95"/>
+    <line x1="122" y1="66" x2="122" y2="84"/>
+    <line x1="140" y1="48" x2="140" y2="102"/>
+    <line x1="158" y1="60" x2="158" y2="90"/>
+    <line x1="176" y1="68" x2="176" y2="82"/>
+    <line x1="194" y1="58" x2="194" y2="92"/>
+    <line x1="212" y1="70" x2="212" y2="80"/>
+    <line x1="230" y1="72" x2="230" y2="78"/>
+  </g>
+
+  <rect x="113" y="135" width="64" height="110" rx="32" fill="#ffffff"/>
+  <rect x="119" y="141" width="52" height="98" rx="26" fill="url(#tgrad)"/>
+  <rect x="125" y="147" width="40" height="86" rx="20" fill="#ffffff"/>
+  <g stroke="#1d4f8c" stroke-width="6" stroke-linecap="round">
+    <line x1="133" y1="175" x2="157" y2="175"/>
+    <line x1="133" y1="191" x2="157" y2="191"/>
+    <line x1="133" y1="207" x2="157" y2="207"/>
+  </g>
+  <path d="M91 205 v14 a54 54 0 0 0 108 0 v-14" fill="none" stroke="#1d4f8c" stroke-width="14" stroke-linecap="round"/>
+  <line x1="145" y1="277" x2="145" y2="318" stroke="#1d4f8c" stroke-width="14"/>
+  <path d="M93 330 q0 -12 14 -12 h76 q14 0 14 12 v8 h-104 z" fill="#1d4f8c"/>
+
+  <text x="284" y="118" font-family="Segoe UI, Arial, sans-serif" font-weight="700" font-size="110" fill="#16233f">alk</text>
+  <text x="284" y="300" font-family="Segoe UI, Arial, sans-serif" font-weight="700" font-size="110" fill="#2e6fd0">ype</text>
+</svg>
