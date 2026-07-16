@@ -23,6 +23,7 @@ from talktype.hotkeys import HotkeyListener
 from talktype.pipeline import Pipeline
 from talktype.snippets import Snippets
 from talktype.transcriber import Transcriber
+from talktype.ui.flash import OsdFlash
 from talktype.ui.indicator import RecordingIndicator
 from talktype.ui.tray import Tray
 
@@ -40,6 +41,7 @@ class DictationController(QObject):
     _sig_result = Signal(object, float, str)  # TranscriptionResult, duration_s, app_name
     _sig_error = Signal(str)
     _sig_level = Signal(float)
+    _sig_cycle_language = Signal()
 
     def __init__(self, settings: config.Settings):
         super().__init__()
@@ -59,14 +61,17 @@ class DictationController(QObject):
         self.indicator = RecordingIndicator()
         self.tray = Tray()
 
+        self.flash = OsdFlash()
+
         self.hotkeys = HotkeyListener(
             on_press_start=self._sig_start.emit,
             on_release_stop=self._sig_stop.emit,
             on_tap_toggle=self._sig_toggle.emit,
             on_cancel=self._sig_cancel.emit,
             is_active=lambda: self.state != IDLE,
+            on_language_switch=self._sig_cycle_language.emit,
         )
-        self.hotkeys.configure(settings.hotkey, settings.hotkey_mode)
+        self.hotkeys.configure(settings.hotkey, settings.hotkey_mode, settings.language_hotkey)
 
         self._sig_start.connect(self.start_recording, Qt.QueuedConnection)
         self._sig_stop.connect(self.stop_and_transcribe, Qt.QueuedConnection)
@@ -75,9 +80,12 @@ class DictationController(QObject):
         self._sig_result.connect(self._on_result, Qt.QueuedConnection)
         self._sig_error.connect(self._on_error, Qt.QueuedConnection)
         self._sig_level.connect(self.indicator.set_level, Qt.QueuedConnection)
+        self._sig_cycle_language.connect(self.cycle_language, Qt.QueuedConnection)
 
         self.tray.toggle_requested.connect(self.toggle)
         self.tray.quit_requested.connect(QApplication.instance().quit)
+        self.tray.language_selected.connect(self.set_language)
+        self._sync_tray_language()
 
     def start(self) -> None:
         self.tray.show()
@@ -185,6 +193,37 @@ class DictationController(QObject):
             self.tray.toast("TalkType", f"Transcription failed: {message}", error=True)
             QTimer.singleShot(3000, lambda: self.tray.set_state("idle"))
 
+    # --- quick language switching ---
+
+    def _language_choices(self) -> list[str]:
+        """Auto + the user's enabled languages (auto only makes sense with >1)."""
+        enabled = list(dict.fromkeys(self.settings.enabled_languages)) or ["en"]
+        return (["auto"] if len(enabled) > 1 else []) + enabled
+
+    def _sync_tray_language(self) -> None:
+        self.tray.set_language_choices(self._language_choices(), self.settings.language_mode)
+        self.tray.set_language(self.settings.language_mode)
+
+    def set_language(self, code: str, show_flash: bool = True) -> None:
+        import dataclasses
+
+        from talktype import languages
+
+        if code != self.settings.language_mode:
+            self.apply_settings(dataclasses.replace(self.settings, language_mode=code))
+        if show_flash:
+            self.flash.flash(f"🎙 {languages.label_for(code)}")
+
+    def cycle_language(self) -> None:
+        choices = self._language_choices()
+        if len(choices) < 2:
+            return
+        try:
+            i = choices.index(self.settings.language_mode)
+        except ValueError:
+            i = -1
+        self.set_language(choices[(i + 1) % len(choices)])
+
     # --- settings hot-reload ---
 
     def apply_settings(self, new_settings: config.Settings) -> None:
@@ -192,8 +231,19 @@ class DictationController(QObject):
         self.settings = new_settings
         self.pipeline.settings = new_settings
         self.router.update_settings(new_settings)
-        if (old.hotkey, old.hotkey_mode) != (new_settings.hotkey, new_settings.hotkey_mode):
-            self.hotkeys.configure(new_settings.hotkey, new_settings.hotkey_mode)
+        if (old.hotkey, old.hotkey_mode, old.language_hotkey) != (
+            new_settings.hotkey,
+            new_settings.hotkey_mode,
+            new_settings.language_hotkey,
+        ):
+            self.hotkeys.configure(
+                new_settings.hotkey, new_settings.hotkey_mode, new_settings.language_hotkey
+            )
+        if (old.language_mode, old.enabled_languages) != (
+            new_settings.language_mode,
+            new_settings.enabled_languages,
+        ):
+            self._sync_tray_language()
         if new_settings.history_enabled and self.history is None:
             self.history = History()
         if old.launch_at_startup != new_settings.launch_at_startup:

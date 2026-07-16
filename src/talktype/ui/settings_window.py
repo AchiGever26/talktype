@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QProgressBar,
     QPushButton,
+    QScrollArea,
     QSpinBox,
     QTableWidget,
     QTableWidgetItem,
@@ -34,23 +35,7 @@ from talktype.ui.hotkey_edit import HotkeyEdit
 
 log = logging.getLogger(__name__)
 
-LANGUAGE_CHOICES = [
-    ("Auto-detect", "auto"),
-    ("English", "en"),
-    ("עברית (Hebrew)", "he"),
-    ("Deutsch", "de"),
-    ("Español", "es"),
-    ("Français", "fr"),
-    ("Italiano", "it"),
-    ("Português", "pt"),
-    ("Русский", "ru"),
-    ("Українська", "uk"),
-    ("Polski", "pl"),
-    ("Nederlands", "nl"),
-    ("العربية", "ar"),
-    ("中文", "zh"),
-    ("日本語", "ja"),
-]
+from talktype.languages import LANGUAGES as LANGUAGE_CHOICES  # noqa: E402
 
 
 class DownloadThread(QThread):
@@ -75,7 +60,7 @@ class SettingsWindow(QWidget):
         super().__init__()
         self.controller = controller
         self.setWindowTitle("TalkType Settings")
-        self.resize(720, 540)
+        self.resize(720, 620)
         self._download_thread: DownloadThread | None = None
 
         layout = QVBoxLayout(self)
@@ -118,6 +103,13 @@ class SettingsWindow(QWidget):
         mode.setCurrentIndex(0 if self.settings.hotkey_mode == "hold" else 1)
         mode.currentIndexChanged.connect(lambda i: self._apply(hotkey_mode=mode.itemData(i)))
         form.addRow("Hotkey mode:", mode)
+
+        lang_hotkey = HotkeyEdit(self.settings.language_hotkey)
+        lang_hotkey.combo_changed.connect(lambda c: self._apply(language_hotkey=c))
+        form.addRow("Language switch hotkey:", lang_hotkey)
+        form.addRow(
+            "", QLabel("Cycles Auto-detect → your languages; shows the choice on screen.")
+        )
 
         mic = QComboBox()
         mic.addItem("System default", None)
@@ -169,7 +161,7 @@ class SettingsWindow(QWidget):
         layout = QVBoxLayout(tab)
 
         form = QFormLayout()
-        lang = QComboBox()
+        lang = self._lang_combo = QComboBox()
         for label, code in LANGUAGE_CHOICES:
             lang.addItem(label, code)
         idx = lang.findData(self.settings.language_mode)
@@ -263,8 +255,13 @@ class SettingsWindow(QWidget):
             self._refresh_model_table()
 
     def _cleanup_tab(self) -> QWidget:
-        tab = QWidget()
-        form = QFormLayout(tab)
+        # Scrollable: the AI-rewrite group is tall and must not spill past its border.
+        tab = QScrollArea()
+        tab.setWidgetResizable(True)
+        tab.setFrameShape(QScrollArea.NoFrame)
+        inner = QWidget()
+        tab.setWidget(inner)
+        form = QFormLayout(inner)
 
         enabled = QCheckBox("Clean up transcriptions (recommended)")
         enabled.setChecked(self.settings.cleanup_enabled)
@@ -513,6 +510,15 @@ class SettingsWindow(QWidget):
         return tab
 
     # ---- entry points from the tray ----
+
+    def showEvent(self, event) -> None:
+        # The language can change behind our back (hotkey cycle / tray menu).
+        idx = self._lang_combo.findData(self.settings.language_mode)
+        if idx >= 0 and idx != self._lang_combo.currentIndex():
+            self._lang_combo.blockSignals(True)
+            self._lang_combo.setCurrentIndex(idx)
+            self._lang_combo.blockSignals(False)
+        super().showEvent(event)
 
     def show_and_raise(self) -> None:
         self.show()

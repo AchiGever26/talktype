@@ -13,6 +13,7 @@ Inspired by the best of Wispr Flow, Glaido, and OpenFlow — but free forever, o
   - **Hebrew (עברית)**: **ivrit.ai** fine-tuned Whisper — the best free Hebrew speech model, handles Hebrew-with-English naturally
   - **99 other languages**: OpenAI **Whisper**
 - **Auto language detection** — dictate Hebrew one moment, English the next; each dictation is routed to the best engine automatically
+- **Quick language switch** — press `Ctrl+Alt+L` (configurable) to cycle Auto → English → Hebrew → …; the choice flashes on screen, shows as a badge on the tray icon, and is also in the tray's right-click Language menu
 - **AI cleanup (built-in, offline, on by default)** — removes filler words ("um", "uh", "כאילו", "אה"), fixes punctuation and capitalization
 - **AI rewrite (optional, opt-in)** — full LLM-powered rewriting of messy speech:
   - **Ollama** — runs locally on your PC, nothing leaves your machine (requires [Ollama](https://ollama.com))

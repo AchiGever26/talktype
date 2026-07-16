@@ -78,26 +78,31 @@ class HotkeyListener:
         on_tap_toggle: Callable[[], None],
         on_cancel: Callable[[], None],
         is_active: Callable[[], bool],
+        on_language_switch: Callable[[], None] | None = None,
     ):
         self.on_press_start = on_press_start
         self.on_release_stop = on_release_stop
         self.on_tap_toggle = on_tap_toggle
         self.on_cancel = on_cancel
         self.is_active = is_active
+        self.on_language_switch = on_language_switch
 
         self.combo: set = set()
         self.mode = "hold"
+        self.lang_combo: set = set()
+        self._lang_fired = False
         self._down: set = set()
         self._combo_down_at: float | None = None
         self._started_by_hold = False
         self._lock = threading.Lock()
         self._listener: keyboard.Listener | None = None
 
-    def configure(self, combo: str, mode: str) -> None:
+    def configure(self, combo: str, mode: str, language_combo: str = "") -> None:
         with self._lock:
             self.combo = parse_combo(combo)
             self.mode = mode
-        log.info("Hotkey set to %r (%s mode)", combo, mode)
+            self.lang_combo = parse_combo(language_combo) if language_combo else set()
+        log.info("Hotkey set to %r (%s mode), language switch %r", combo, mode, language_combo)
 
     def start(self) -> None:
         self._listener = keyboard.Listener(on_press=self._on_press, on_release=self._on_release)
@@ -121,6 +126,15 @@ class HotkeyListener:
             if key in self._down:
                 return  # auto-repeat
             self._down.add(key)
+            if (
+                self.lang_combo
+                and self.on_language_switch is not None
+                and self.lang_combo.issubset(self._down)
+                and not self._lang_fired
+            ):
+                self._lang_fired = True
+                self.on_language_switch()
+                return
             if self._combo_satisfied() and self._combo_down_at is None:
                 self._combo_down_at = time.monotonic()
                 if self.mode == "hold":
@@ -134,6 +148,8 @@ class HotkeyListener:
         key = _canonical(key)
         with self._lock:
             self._down.discard(key)
+            if self._lang_fired and not self.lang_combo.issubset(self._down):
+                self._lang_fired = False
             if self._combo_down_at is not None and not self._combo_satisfied():
                 held_for = time.monotonic() - self._combo_down_at
                 self._combo_down_at = None

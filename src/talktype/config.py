@@ -22,6 +22,7 @@ class Settings:
     # Hotkeys. Combos are '+'-joined pynput-style key names, e.g. "ctrl+cmd".
     hotkey: str = "ctrl+cmd"
     hotkey_mode: str = "hold"  # "hold" (tap toggles, hold is push-to-talk) or "toggle"
+    language_hotkey: str = "ctrl+alt+l"  # cycles auto -> enabled languages
 
     # Audio
     input_device: str | None = None  # None = system default; else device name
