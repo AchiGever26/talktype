@@ -43,9 +43,11 @@ class Settings:
     trailing_period: str = "keep"  # "keep", "strip", "smart"
     custom_fillers: list[str] = field(default_factory=list)
 
-    # LLM cleanup (opt-in, BYO key)
+    # LLM rewrite (opt-in). "ollama" is local; the cloud providers send text
+    # off-machine with the user's own key. Rule-based cleanup stays the default.
     llm_enabled: bool = False
-    llm_provider: str = "openai"  # "openai", "anthropic", "groq"
+    llm_provider: str = "ollama"  # "ollama", "openai", "anthropic", "groq"
+    llm_ollama_url: str = "http://localhost:11434"
     llm_model: str = ""  # empty = provider default
     llm_prompt: str = (
         "Rewrite this dictated text: fix grammar and punctuation, remove filler words "

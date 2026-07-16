@@ -297,12 +297,12 @@ class SettingsWindow(QWidget):
         )
         form.addRow("Trailing period:", trailing)
 
-        group = QGroupBox("AI rewrite (optional — uses your own API key)")
+        group = QGroupBox("AI rewrite (optional, off by default)")
         gform = QFormLayout(group)
         gform.addRow(
             QLabel(
-                "Sends the transcript to the provider you choose to rewrite messy speech.\n"
-                "This is the ONLY feature that sends text over the internet. Off by default."
+                "Rewrites messy speech with a language model. Rule-based cleanup above\n"
+                "stays on either way and needs nothing extra."
             )
         )
         llm_enabled = QCheckBox("Enable AI rewrite")
@@ -311,19 +311,27 @@ class SettingsWindow(QWidget):
         gform.addRow("", llm_enabled)
 
         provider = QComboBox()
+        provider.addItem("Ollama (local — private)", "ollama")
         for name in ("openai", "anthropic", "groq"):
-            provider.addItem(name.capitalize(), name)
+            provider.addItem(name.capitalize() + " (cloud — your API key)", name)
         idx = provider.findData(self.settings.llm_provider)
         provider.setCurrentIndex(idx if idx >= 0 else 0)
-        provider.currentIndexChanged.connect(
-            lambda i: self._apply(llm_provider=provider.itemData(i))
-        )
         gform.addRow("Provider:", provider)
+
+        privacy = QLabel()
+        privacy.setWordWrap(True)
+        gform.addRow("", privacy)
 
         model = QLineEdit(self.settings.llm_model)
         model.setPlaceholderText("Leave empty for the provider default")
         model.editingFinished.connect(lambda: self._apply(llm_model=model.text().strip()))
         gform.addRow("Model:", model)
+
+        ollama_url = QLineEdit(self.settings.llm_ollama_url)
+        ollama_url.editingFinished.connect(
+            lambda: self._apply(llm_ollama_url=ollama_url.text().strip() or "http://localhost:11434")
+        )
+        gform.addRow("Ollama server:", ollama_url)
 
         key_edit = QLineEdit()
         key_edit.setEchoMode(QLineEdit.Password)
@@ -344,6 +352,35 @@ class SettingsWindow(QWidget):
         holder = QWidget()
         holder.setLayout(row)
         gform.addRow("API key:", holder)
+
+        def _provider_changed():
+            name = provider.currentData()
+            local = name in cleanup_llm.LOCAL_PROVIDERS
+            if local:
+                privacy.setText(
+                    "✅ <b>Local:</b> rewriting runs on this PC via Ollama — your text never "
+                    "leaves your machine. Requires <a href='https://ollama.com'>Ollama</a> "
+                    "to be installed and running."
+                )
+                privacy.setStyleSheet("color: #2e7d32;")
+            else:
+                privacy.setText(
+                    f"⚠️ <b>Privacy note:</b> your dictated text WILL be sent over the "
+                    f"internet to {provider.currentText().split(' ')[0]}'s servers for "
+                    f"rewriting, using your own API key. Audio itself never leaves this PC."
+                )
+                privacy.setStyleSheet("color: #b71c1c; font-weight: bold;")
+            privacy.setOpenExternalLinks(True)
+            ollama_url.setEnabled(local)
+            key_edit.setEnabled(not local)
+            save_key.setEnabled(not local)
+
+        def _on_provider_index(i):
+            self._apply(llm_provider=provider.itemData(i))
+            _provider_changed()
+
+        provider.currentIndexChanged.connect(_on_provider_index)
+        _provider_changed()
 
         prompt = QPlainTextEdit(self.settings.llm_prompt)
         prompt.setFixedHeight(70)
@@ -464,8 +501,8 @@ class SettingsWindow(QWidget):
             f"<h2>TalkType {__version__}</h2>"
             "<p>Free, open-source voice dictation for Windows.</p>"
             "<p>Transcription runs entirely on this PC. Audio never leaves your machine.<br>"
-            "The optional AI rewrite feature (off by default) is the only thing that ever<br>"
-            "sends text to the internet, using your own API key.</p>"
+            "The optional AI rewrite (off by default) is local too when using Ollama;<br>"
+            "only the cloud providers (OpenAI/Anthropic/Groq, your own key) send text online.</p>"
             "<p>Engines: NVIDIA Parakeet TDT v3 (English + European), ivrit.ai Whisper (Hebrew),<br>"
             "OpenAI Whisper via faster-whisper (99 languages).</p>"
             "<p>MIT license.</p>"

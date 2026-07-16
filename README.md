@@ -13,8 +13,11 @@ Inspired by the best of Wispr Flow, Glaido, and OpenFlow — but free forever, o
   - **Hebrew (עברית)**: **ivrit.ai** fine-tuned Whisper — the best free Hebrew speech model, handles Hebrew-with-English naturally
   - **99 other languages**: OpenAI **Whisper**
 - **Auto language detection** — dictate Hebrew one moment, English the next; each dictation is routed to the best engine automatically
-- **AI cleanup (built-in, offline)** — removes filler words ("um", "uh", "כאילו", "אה"), fixes punctuation and capitalization
-- **AI rewrite (optional)** — bring your own OpenAI/Anthropic/Groq API key for full LLM-powered rewriting of messy speech
+- **AI cleanup (built-in, offline, on by default)** — removes filler words ("um", "uh", "כאילו", "אה"), fixes punctuation and capitalization
+- **AI rewrite (optional, opt-in)** — full LLM-powered rewriting of messy speech:
+  - **Ollama** — runs locally on your PC, nothing leaves your machine (requires [Ollama](https://ollama.com))
+  - **OpenAI / Anthropic / Groq** — bring your own API key. ⚠️ These send your dictated *text* (never audio) to the provider's servers; the settings screen warns you before you turn it on
+  - *Planned:* Windows **Phi Silica** (the built-in on-device rewrite model on Copilot+ PCs) once Microsoft's GPU/CPU rollout stabilizes
 - **Custom dictionary** — teach it names and jargon ("pie side six" → "PySide6")
 - **Voice snippets** — say "my sign off" and your saved template is inserted; supports `{rest}`, `{date}`, `{time}`, `{clipboard}`
 - **Searchable history** — full-text search over past dictations, stored locally in SQLite
@@ -22,7 +25,7 @@ Inspired by the best of Wispr Flow, Glaido, and OpenFlow — but free forever, o
 
 ## Privacy
 
-Your audio **never leaves your machine**. Models run locally and work fully offline after the one-time download. The only feature that ever sends anything to the internet is the *optional* AI rewrite (off by default, uses your own API key, clearly labeled in settings).
+Your audio **never leaves your machine**. Models run locally and work fully offline after the one-time download. Cleanup is rule-based and offline by default. The only feature that can ever send anything to the internet is the *optional* AI rewrite when set to a **cloud** provider (off by default, uses your own API key, and the settings screen shows a clear warning) — choosing **Ollama** keeps even that fully local.
 
 ## Install
 

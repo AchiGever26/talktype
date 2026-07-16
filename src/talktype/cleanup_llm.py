@@ -1,7 +1,15 @@
-"""Optional LLM rewrite via the user's own API key (OpenAI / Anthropic / Groq).
+"""Optional LLM rewrite. Off by default; rule-based cleanup is the default path.
 
-Off by default. This is the only feature that ever sends transcript text over
-the network. On any failure the rule-cleaned text is used unchanged.
+Providers:
+- "ollama"  — a local Ollama server (http://localhost:11434). Text stays on-device.
+- "openai" / "anthropic" / "groq" — cloud APIs with the user's own key. These are
+  the ONLY code paths that ever send transcript text off the machine, and the
+  settings UI warns about that explicitly.
+
+Future: Windows Phi Silica (on-device Rewrite skill via the Windows AI APIs) is a
+planned fourth backend once its GPU/CPU rollout leaves Insider builds.
+
+On any failure the rule-cleaned text is used unchanged.
 """
 
 import logging
@@ -16,10 +24,13 @@ TIMEOUT_SECONDS = 10.0
 KEYRING_SERVICE = "TalkType"
 
 DEFAULT_MODELS = {
+    "ollama": "llama3.2",
     "openai": "gpt-4o-mini",
     "anthropic": "claude-haiku-4-5-20251001",
     "groq": "llama-3.3-70b-versatile",
 }
+
+LOCAL_PROVIDERS = {"ollama"}  # no API key, nothing leaves the machine
 
 
 def get_api_key(provider: str) -> str:
@@ -83,12 +94,18 @@ def rewrite(text: str, settings: Settings) -> str:
     if not settings.llm_enabled or not text.strip():
         return text
     provider = settings.llm_provider
-    api_key = get_api_key(provider)
-    if not api_key:
-        log.warning("LLM cleanup enabled but no API key stored for %s", provider)
-        return text
+    if provider in LOCAL_PROVIDERS:
+        api_key = "ollama"  # Ollama ignores the Authorization header
+    else:
+        api_key = get_api_key(provider)
+        if not api_key:
+            log.warning("LLM cleanup enabled but no API key stored for %s", provider)
+            return text
     model = settings.llm_model or DEFAULT_MODELS.get(provider, "")
     try:
+        if provider == "ollama":
+            base = settings.llm_ollama_url.rstrip("/")
+            return _openai_style(f"{base}/v1", api_key, model, settings.llm_prompt, text)
         if provider == "openai":
             return _openai_style("https://api.openai.com/v1", api_key, model, settings.llm_prompt, text)
         if provider == "groq":

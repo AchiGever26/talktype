@@ -10,7 +10,9 @@ First release.
 - Automatic language detection per dictation
 - Rule-based cleanup: filler-word removal (en/he/de/es/fr), punctuation, casing,
   spoken punctuation, trailing-period control
-- Optional AI rewrite with your own OpenAI/Anthropic/Groq key (off by default)
+- Optional AI rewrite (off by default): local via Ollama, or cloud via your own
+  OpenAI/Anthropic/Groq key (with an explicit privacy warning in settings);
+  Windows Phi Silica planned as a future on-device backend
 - Custom dictionary with sounds-like corrections and engine biasing
 - Voice snippets with {rest}/{date}/{time}/{clipboard} placeholders
 - Searchable local dictation history (SQLite FTS5)
