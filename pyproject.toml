@@ -39,8 +39,8 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/OWNER/talktype"
-Issues = "https://github.com/OWNER/talktype/issues"
+Homepage = "https://github.com/AchiGever26/talktype"
+Issues = "https://github.com/AchiGever26/talktype/issues"
 
 [project.gui-scripts]
 talktype = "talktype.__main__:main"

@@ -5,7 +5,7 @@ Thanks for helping! TalkType is a Python + PySide6 Windows app.
 ## Dev setup
 
 ```powershell
-git clone https://github.com/OWNER/talktype
+git clone https://github.com/AchiGever26/talktype
 cd talktype
 python -m venv .venv
 .venv\Scripts\pip install -e .[dev]

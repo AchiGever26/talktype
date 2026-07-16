@@ -50,7 +50,7 @@ A portable ZIP (no installer) is also available on the releases page.
 ## Build from source
 
 ```powershell
-git clone https://github.com/OWNER/talktype
+git clone https://github.com/AchiGever26/talktype
 cd talktype
 python -m venv .venv
 .venv\Scripts\pip install -e .[dev]
