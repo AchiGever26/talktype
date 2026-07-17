@@ -29,7 +29,7 @@ Inspired by the best of OpenFlow and Wispr Flow but free forever, open source, a
 
 ## Privacy
 
-Your audio **never leaves your machine**. Models run locally and work fully offline after the one-time download. Cleanup is rule-based and offline by default. The only feature that can ever send anything to the internet is the *optional* AI rewrite when set to a **cloud** provider (off by default, uses your own API key, and the settings screen shows a clear warning) — choosing **Ollama** keeps even that fully local.
+Your audio **never leaves your machine**. Models run locally and work fully offline after the one-time download. Cleanup is rule-based and offline by default. The only feature that can ever send anything to the internet is the *optional* AI rewrite when set to a **cloud** provider (off by default, uses your own API key, and the settings screen shows a clear warning) — choosing **Ollama** keeps even that fully local. Full policy: [PRIVACY.md](PRIVACY.md).
 
 ## Install
 
@@ -45,10 +45,6 @@ A portable ZIP (no installer) is also available on the releases page.
 ## Code signing
 
 TalkType release binaries are code-signed through the [SignPath Foundation](https://signpath.org)'s free code signing program for open-source projects. The publisher shown by Windows is "SignPath Foundation", which holds the certificate on behalf of the project.
-
-## Privacy
-
-See [PRIVACY.md](PRIVACY.md). In short: audio and transcriptions never leave your machine; there is no telemetry; the only feature that can send text online is the optional, off-by-default AI rewrite when set to a cloud provider.
 
 ## Requirements
 
