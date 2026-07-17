@@ -28,12 +28,16 @@ class Pipeline:
     def initial_prompt(self) -> str:
         return self.dictionary.initial_prompt()
 
-    def process(self, raw_text: str, language: str, app_name: str = "") -> str:
+    def process(
+        self, raw_text: str, language: str, app_name: str = "", window_title: str = ""
+    ) -> str:
         style = formatting.STANDARD
         if self.settings.context_formatting:
-            style = formatting.style_for_app(app_name, self.settings.app_style_overrides)
+            style = formatting.style_for_app(
+                app_name, window_title, self.settings.app_style_overrides
+            )
             if style != formatting.STANDARD:
-                log.debug("Formatting style %r for %r", style, app_name)
+                log.debug("Formatting style %r for %r (%r)", style, app_name, window_title)
         settings = formatting.effective_settings(self.settings, style)
         text = self.dictionary.apply(raw_text)
         text = cleanup_rules.clean(text, language, settings)

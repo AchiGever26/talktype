@@ -15,6 +15,21 @@ RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 APP_VALUE = "TalkType"
 
 
+def foreground_window_title() -> str:
+    """Title of the focused window — in browsers it reflects the active tab."""
+    try:
+        hwnd = user32.GetForegroundWindow()
+        if not hwnd:
+            return ""
+        length = user32.GetWindowTextLengthW(hwnd)
+        buf = ctypes.create_unicode_buffer(length + 1)
+        user32.GetWindowTextW(hwnd, buf, length + 1)
+        return buf.value
+    except Exception:
+        log.exception("Could not read foreground window title")
+        return ""
+
+
 def foreground_app_name() -> str:
     """Executable name of the currently-focused window, e.g. 'notepad.exe'."""
     try:

@@ -298,7 +298,9 @@ class SettingsWindow(QWidget):
         context.setToolTip(
             "Chat apps (Slack, Discord, WhatsApp…): casual, no stiff trailing period.\n"
             "Email (Outlook, Thunderbird): full sentences and punctuation.\n"
-            "Terminals: text left as spoken — no capitalization fixes, no trailing period."
+            "Terminals: text left as spoken — no capitalization fixes, no trailing period.\n"
+            "AI assistants (Claude, ChatGPT, Perplexity…): wording kept as spoken.\n"
+            "Browser tabs count too: Gmail gets email style, WhatsApp Web gets chat style."
         )
         context.setChecked(self.settings.context_formatting)
         context.toggled.connect(lambda v: self._apply(context_formatting=v))

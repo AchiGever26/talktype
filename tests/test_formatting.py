@@ -24,8 +24,37 @@ def test_style_mapping():
 
 def test_user_override_wins():
     assert (
-        formatting.style_for_app("notepad.exe", {"notepad.exe": "chat"}) == formatting.CHAT
+        formatting.style_for_app("notepad.exe", overrides={"notepad.exe": "chat"})
+        == formatting.CHAT
     )
+
+
+def test_ai_apps_get_prompt_style():
+    assert formatting.style_for_app("Claude.exe") == formatting.PROMPT
+    assert formatting.style_for_app("ChatGPT.exe") == formatting.PROMPT
+    assert formatting.style_for_app("antigravity.exe") == formatting.PROMPT
+
+
+def test_browser_tabs_route_by_title():
+    chrome = "chrome.exe"
+    assert (
+        formatting.style_for_app(chrome, "Gmail - abe@example.com - Google Chrome")
+        == formatting.EMAIL
+    )
+    assert formatting.style_for_app(chrome, "WhatsApp - Google Chrome") == formatting.CHAT
+    assert (
+        formatting.style_for_app(chrome, "Perplexity - Google Chrome") == formatting.PROMPT
+    )
+    assert formatting.style_for_app(chrome, "Gemini - Google Chrome") == formatting.PROMPT
+    assert (
+        formatting.style_for_app(chrome, "Some article - Google Chrome")
+        == formatting.STANDARD
+    )
+
+
+def test_browser_title_rules_only_apply_to_browsers():
+    # A local file named "gmail" in Notepad must not trigger email style.
+    assert formatting.style_for_app("notepad.exe", "gmail.txt - Notepad") == formatting.STANDARD
 
 
 def test_chat_strips_trailing_period_on_short_message(tmp_path):

@@ -38,7 +38,7 @@ class DictationController(QObject):
     _sig_stop = Signal()
     _sig_toggle = Signal()
     _sig_cancel = Signal()
-    _sig_result = Signal(object, float, str)  # TranscriptionResult, duration_s, app_name
+    _sig_result = Signal(object, float, str, str)  # result, duration_s, app_name, window_title
     _sig_error = Signal(str)
     _sig_level = Signal(float)
     _sig_cycle_language = Signal()
@@ -49,6 +49,7 @@ class DictationController(QObject):
         self.state = IDLE
         self._record_started_at = 0.0
         self._target_app = ""
+        self._target_title = ""
 
         self.dictionary = Dictionary()
         self.snippets = Snippets()
@@ -106,6 +107,7 @@ class DictationController(QObject):
         if self.state != IDLE:
             return
         self._target_app = winutil.foreground_app_name()
+        self._target_title = winutil.foreground_window_title()
         try:
             self.recorder.start(
                 self.settings.input_device, self.settings.max_recording_seconds
@@ -131,12 +133,13 @@ class DictationController(QObject):
             self.indicator.show_processing()
 
         app_name = self._target_app
+        window_title = self._target_title
 
         self.transcriber.submit(
             audio,
             hotwords=self.pipeline.hotwords() or None,
             initial_prompt=self.pipeline.initial_prompt() or None,
-            on_result=lambda res: self._sig_result.emit(res, duration, app_name),
+            on_result=lambda res: self._sig_result.emit(res, duration, app_name, window_title),
             on_error=lambda exc: self._sig_error.emit(str(exc)),
         )
 
@@ -155,11 +158,13 @@ class DictationController(QObject):
         self.tray.set_state("idle")
         self.indicator.hide_indicator()
 
-    def _on_result(self, result: TranscriptionResult, duration_s: float, app_name: str) -> None:
+    def _on_result(
+        self, result: TranscriptionResult, duration_s: float, app_name: str, window_title: str
+    ) -> None:
         if self.state != TRANSCRIBING:
             return  # cancelled meanwhile
         raw = result.text
-        final = self.pipeline.process(raw, result.language, app_name)
+        final = self.pipeline.process(raw, result.language, app_name, window_title)
         log.info("Transcribed (%s, %.1fs): %r", result.language, duration_s, final[:120])
 
         if final:

@@ -10,9 +10,9 @@ import dataclasses
 
 from talktype.config import Settings
 
-STANDARD, CHAT, EMAIL, TERMINAL = "standard", "chat", "email", "terminal"
+STANDARD, CHAT, EMAIL, TERMINAL, PROMPT = "standard", "chat", "email", "terminal", "prompt"
 
-STYLES = (STANDARD, CHAT, EMAIL, TERMINAL)
+STYLES = (STANDARD, CHAT, EMAIL, TERMINAL, PROMPT)
 
 # Built-in exe -> style mapping (lowercase exe names).
 DEFAULT_APP_STYLES: dict[str, str] = {
@@ -37,15 +37,62 @@ DEFAULT_APP_STYLES: dict[str, str] = {
     "conhost.exe": TERMINAL,
     "alacritty.exe": TERMINAL,
     "wezterm-gui.exe": TERMINAL,
+    # AI assistants / prompt boxes: leave the user's text as spoken (like
+    # terminals, but filler removal stays on)
+    "claude.exe": PROMPT,
+    "chatgpt.exe": PROMPT,
+    "antigravity.exe": PROMPT,
+    "codex.exe": PROMPT,
+    "cursor.exe": PROMPT,
+    "perplexity.exe": PROMPT,
 }
 
+BROWSERS = {
+    "chrome.exe",
+    "msedge.exe",
+    "firefox.exe",
+    "brave.exe",
+    "opera.exe",
+    "opera_gx.exe",
+    "vivaldi.exe",
+    "arc.exe",
+}
 
-def style_for_app(app_name: str, overrides: dict[str, str] | None = None) -> str:
+# For browsers, the window title reflects the active tab ("Gmail - Google
+# Chrome", "WhatsApp - …"). First substring match wins; order matters.
+TITLE_RULES: list[tuple[str, str]] = [
+    ("gmail", EMAIL),
+    ("outlook", EMAIL),
+    ("proton mail", EMAIL),
+    ("whatsapp", CHAT),
+    ("telegram", CHAT),
+    ("slack", CHAT),
+    ("discord", CHAT),
+    ("messenger", CHAT),
+    ("perplexity", PROMPT),
+    ("gemini", PROMPT),
+    ("chatgpt", PROMPT),
+    ("claude", PROMPT),
+    ("copilot", PROMPT),
+]
+
+
+def style_for_app(
+    app_name: str,
+    window_title: str = "",
+    overrides: dict[str, str] | None = None,
+) -> str:
     exe = (app_name or "").lower()
     if overrides:
         style = overrides.get(exe)
         if style in STYLES:
             return style
+    if exe in BROWSERS:
+        title = (window_title or "").lower()
+        for needle, style in TITLE_RULES:
+            if needle in title:
+                return style
+        return STANDARD
     return DEFAULT_APP_STYLES.get(exe, STANDARD)
 
 
@@ -56,6 +103,10 @@ def effective_settings(settings: Settings, style: str) -> Settings:
         trailing = "strip" if settings.trailing_period == "strip" else "smart"
         return dataclasses.replace(settings, trailing_period=trailing)
     if style == TERMINAL:
+        return dataclasses.replace(settings, fix_casing=False, trailing_period="strip")
+    if style == PROMPT:
+        # AI prompt boxes: keep the text as spoken — no casing "fixes", no
+        # added stiffness — but filler removal stays useful.
         return dataclasses.replace(settings, fix_casing=False, trailing_period="strip")
     if style == EMAIL:
         return dataclasses.replace(settings, trailing_period="keep")
@@ -74,6 +125,10 @@ LLM_HINTS = {
     TERMINAL: (
         " The text will be pasted into a terminal: preserve it verbatim apart from "
         "removing filler words; do not change casing or add punctuation."
+    ),
+    PROMPT: (
+        " The text is a prompt for an AI assistant: keep the user's wording and "
+        "intent intact; only remove filler words and false starts."
     ),
 }
 
