@@ -1,4 +1,4 @@
-"""Optional LLM rewrite. Off by default; rule-based cleanup is the default path.
+﻿"""Optional LLM rewrite. Off by default; rule-based cleanup is the default path.
 
 Providers:
 - "ollama"  — a local Ollama server (http://localhost:11434). Text stays on-device.
@@ -96,10 +96,15 @@ def _anthropic(api_key: str, model: str, system: str, text: str) -> str:
     return resp.json()["content"][0]["text"].strip()
 
 
-def rewrite(text: str, settings: Settings) -> str:
-    """Return the LLM-rewritten text, or the input unchanged on any failure."""
+def rewrite(text: str, settings: Settings, hint: str = "") -> str:
+    """Return the LLM-rewritten text, or the input unchanged on any failure.
+
+    `hint` is an optional context-formatting suffix for the system prompt
+    (e.g. chat vs email vs terminal target).
+    """
     if not settings.llm_enabled or not text.strip():
         return text
+    prompt = settings.llm_prompt + hint
     provider = settings.llm_provider
     if provider in LOCAL_PROVIDERS:
         api_key = "ollama"  # Ollama ignores the Authorization header
@@ -114,14 +119,14 @@ def rewrite(text: str, settings: Settings) -> str:
             base = settings.llm_ollama_url.rstrip("/")
             # Local models cold-load into RAM on the first call; allow extra time.
             return _openai_style(
-                f"{base}/v1", api_key, model, settings.llm_prompt, text, timeout=30.0
+                f"{base}/v1", api_key, model, prompt, text, timeout=30.0
             )
         if provider == "openai":
-            return _openai_style("https://api.openai.com/v1", api_key, model, settings.llm_prompt, text)
+            return _openai_style("https://api.openai.com/v1", api_key, model, prompt, text)
         if provider == "groq":
-            return _openai_style("https://api.groq.com/openai/v1", api_key, model, settings.llm_prompt, text)
+            return _openai_style("https://api.groq.com/openai/v1", api_key, model, prompt, text)
         if provider == "anthropic":
-            return _anthropic(api_key, model, settings.llm_prompt, text)
+            return _anthropic(api_key, model, prompt, text)
         log.warning("Unknown LLM provider %r", provider)
     except Exception:
         log.exception("LLM cleanup failed; using rule-cleaned text")

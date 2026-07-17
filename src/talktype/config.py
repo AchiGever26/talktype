@@ -38,6 +38,9 @@ class Settings:
 
     # Cleanup
     cleanup_enabled: bool = True
+    # Adapt output to the target app (chat / email / terminal styles).
+    context_formatting: bool = True
+    app_style_overrides: dict[str, str] = field(default_factory=dict)
     remove_fillers: bool = True
     fix_casing: bool = True
     spoken_punctuation: bool = False

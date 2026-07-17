@@ -1,8 +1,12 @@
-"""Post-processing pipeline: dictionary -> rule cleanup -> optional LLM -> snippets."""
+"""Post-processing pipeline: dictionary -> rule cleanup -> optional LLM -> snippets.
+
+Formatting is context-aware: the foreground app (chat / email / terminal)
+adjusts the cleanup style so identical speech comes out appropriately.
+"""
 
 import logging
 
-from talktype import cleanup_llm, cleanup_rules
+from talktype import cleanup_llm, cleanup_rules, formatting
 from talktype.config import Settings
 from talktype.dictionary import Dictionary
 from talktype.snippets import Snippets
@@ -24,10 +28,16 @@ class Pipeline:
     def initial_prompt(self) -> str:
         return self.dictionary.initial_prompt()
 
-    def process(self, raw_text: str, language: str) -> str:
+    def process(self, raw_text: str, language: str, app_name: str = "") -> str:
+        style = formatting.STANDARD
+        if self.settings.context_formatting:
+            style = formatting.style_for_app(app_name, self.settings.app_style_overrides)
+            if style != formatting.STANDARD:
+                log.debug("Formatting style %r for %r", style, app_name)
+        settings = formatting.effective_settings(self.settings, style)
         text = self.dictionary.apply(raw_text)
-        text = cleanup_rules.clean(text, language, self.settings)
-        if self.settings.llm_enabled:
-            text = cleanup_llm.rewrite(text, self.settings)
+        text = cleanup_rules.clean(text, language, settings)
+        if settings.llm_enabled:
+            text = cleanup_llm.rewrite(text, settings, hint=formatting.llm_hint(style))
         text = self.snippets.apply(text)
         return text

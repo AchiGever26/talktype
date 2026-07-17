@@ -159,7 +159,7 @@ class DictationController(QObject):
         if self.state != TRANSCRIBING:
             return  # cancelled meanwhile
         raw = result.text
-        final = self.pipeline.process(raw, result.language)
+        final = self.pipeline.process(raw, result.language, app_name)
         log.info("Transcribed (%s, %.1fs): %r", result.language, duration_s, final[:120])
 
         if final:

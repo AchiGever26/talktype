@@ -294,6 +294,16 @@ class SettingsWindow(QWidget):
         )
         form.addRow("Trailing period:", trailing)
 
+        context = QCheckBox("Adapt formatting to the target app")
+        context.setToolTip(
+            "Chat apps (Slack, Discord, WhatsApp…): casual, no stiff trailing period.\n"
+            "Email (Outlook, Thunderbird): full sentences and punctuation.\n"
+            "Terminals: text left as spoken — no capitalization fixes, no trailing period."
+        )
+        context.setChecked(self.settings.context_formatting)
+        context.toggled.connect(lambda v: self._apply(context_formatting=v))
+        form.addRow("", context)
+
         group = QGroupBox("AI rewrite (optional, off by default)")
         gform = QFormLayout(group)
         gform.addRow(

@@ -17,6 +17,7 @@ Inspired by the best of OpenFlow and Wispr Flow but free forever, open source, a
 - **Auto language detection** — dictate Hebrew one moment, English the next; each dictation is routed to the best engine automatically
 - **Quick language switch** — press `Ctrl+Alt+L` (configurable) to cycle Auto → English → Hebrew → …; the choice flashes on screen, shows as a badge on the tray icon, and is also in the tray's right-click Language menu
 - **AI cleanup (built-in, offline, on by default)** — removes filler words ("um", "uh", "כאילו", "אה"), fixes punctuation and capitalization
+- **Context-aware formatting** — the same speech comes out right for where you're dictating: casual in chat apps (Slack, Discord, WhatsApp), full sentences in email, and left verbatim in terminals (no capitalization "fixes" on your shell commands)
 - **AI rewrite (optional, opt-in)** — full LLM-powered rewriting of messy speech:
   - **Ollama** — runs locally on your PC, nothing leaves your machine (requires [Ollama](https://ollama.com))
   - **OpenAI / Anthropic / Groq** — bring your own API key. ⚠️ These send your dictated *text* (never audio) to the provider's servers; the settings screen warns you before you turn it on
