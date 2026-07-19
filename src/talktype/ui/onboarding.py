@@ -193,7 +193,11 @@ class TryItPage(QWizardPage):
         self.info.setText(
             f"<b>Hold {hotkey}</b> and speak, then release — your words appear at the cursor.<br>"
             f"Tap it quickly to toggle instead. Press <b>Esc</b> to cancel.<br><br>"
-            "The first dictation loads the model and takes a few extra seconds."
+            "The first dictation loads the model and takes a few extra seconds.<br><br>"
+            "<i>How text is inserted:</i> TalkType briefly uses the clipboard to paste, then<br>"
+            "puts your copied content right back — and its dictations are kept out of the<br>"
+            "Windows clipboard history (Win+V). Prefer zero clipboard use? Switch to<br>"
+            "\"Type character-by-character\" in Settings &gt; General."
         )
 
 

@@ -73,7 +73,7 @@ Run tests with `pytest`, lint with `ruff check src tests`.
 | Speech-to-text | Parakeet TDT v3 (ONNX int8) / faster-whisper (CTranslate2 int8) |
 | Language routing | Whisper language-ID pass per dictation |
 | Cleanup | Rule-based (offline) + optional LLM via your API key |
-| Text insertion | Clipboard-paste with save/restore (RTL-safe), or per-character Unicode typing |
+| Text insertion | Clipboard-paste that snapshots and restores your clipboard (all formats, incl. images), keeps its own writes out of Win+V clipboard history, RTL-safe. Alternative: per-character Unicode typing that never touches the clipboard |
 | UI | PySide6 tray app |
 
 ## Known limitations
