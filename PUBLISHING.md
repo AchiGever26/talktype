@@ -74,18 +74,19 @@ Each future release:
 
 ## Code signing via SignPath Foundation (free for OSS)
 
-Removes the SmartScreen "unknown publisher" warning. TalkType meets their criteria
-(OSI license, released, documented, maintained, no proprietary code).
+Status: **applied 2026-07, declined 2026-07-22** — not on quality, but because the
+Foundation program requires established public visibility (GitHub stars/forks,
+external articles, community discussions, sustained activity). Reapply at
+https://signpath.io/solutions/open-source-community once the project has traction.
 
-1. Apply at https://signpath.io/solutions/open-source-community ("Apply now"):
-   project URL, MIT license, description, your maintainer role.
-2. Review takes days to a couple of weeks.
-3. On approval you get an org + project slug + API token. Notes:
-   - The Windows "Publisher" will read **SignPath Foundation** (they hold the cert).
-   - Their terms require the download page to say binaries are signed by SignPath
-     Foundation (one line in the README).
-4. Then: add the SignPath GitHub Action to `release.yml` (submit unsigned installer →
-   signed exe comes back → attach to release) and put the API token in the repo's
-   Actions secrets (Settings → Secrets and variables → Actions).
+Until then:
+- winget installs (`winget install achigever26.talktype`) avoid the SmartScreen
+  warning, so point users there first.
+- Direct-download SmartScreen warnings shrink over time as download reputation
+  accrues.
+- Paid alternative if it ever matters: Azure Trusted Signing (~$10/month).
 
-Interim alternative if ever needed: Azure Trusted Signing (~$10/month).
+When approved later: add the SignPath GitHub Action to `release.yml` (submit
+unsigned installer → signed exe comes back → attach to release), put the API token
+in the repo's Actions secrets, and note in the README that binaries are signed by
+SignPath Foundation (their terms require it).

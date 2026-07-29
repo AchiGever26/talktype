@@ -33,10 +33,20 @@ Your audio **never leaves your machine**. Models run locally and work fully offl
 
 ## Install
 
+**Via winget** (recommended — no SmartScreen warning):
+
+```powershell
+winget install achigever26.talktype
+```
+
+(The full ID is needed because another product also happens to be named TalkType.)
+
+**Or manually:**
+
 1. Download `TalkType-Setup.exe` from the [latest release](../../releases/latest)
 2. Run it (no admin rights needed)
-3. The first-run wizard downloads the speech models for your languages (145 MB – 1.6 GB depending on choices)
-4. Hold `Ctrl+Win` and start talking
+
+Then the first-run wizard downloads the speech models for your languages (145 MB – 1.6 GB depending on choices). Hold `Ctrl+Win` and start talking.
 
 > **SmartScreen note:** Windows may warn about an unknown publisher — TalkType is a new open-source project without a paid code-signing certificate. Click "More info" → "Run anyway", or build from source below. Every release is built publicly by GitHub Actions from this source, with SHA256 checksums attached.
 
@@ -44,7 +54,7 @@ A portable ZIP (no installer) is also available on the releases page.
 
 ## Code signing
 
-TalkType release binaries are code-signed through the [SignPath Foundation](https://signpath.org)'s free code signing program for open-source projects. The publisher shown by Windows is "SignPath Foundation", which holds the certificate on behalf of the project.
+TalkType binaries are not yet code-signed — that's why direct downloads show the SmartScreen warning (installing via winget avoids it). We plan to sign releases through the [SignPath Foundation](https://signpath.org)'s free open-source program once the project meets their visibility criteria. Every release is built publicly by GitHub Actions from this source with SHA256 checksums, so you can always verify what you're running.
 
 ## Requirements
 
