@@ -22,8 +22,11 @@ classifiers = [
 ]
 dependencies = [
     "PySide6>=6.6",
-    "faster-whisper>=1.0",
-    "onnx-asr[cpu,hub]>=0.5",
+    # STT stack pinned to versions verified end-to-end (download + load +
+    # transcribe) — newer releases have changed model file layouts before.
+    "faster-whisper==1.2.1",
+    "onnx-asr[cpu,hub]==0.12.0",
+    "huggingface_hub==1.23.0",
     "sounddevice>=0.4.6",
     "pynput>=1.7.6",
     "pywin32>=306; sys_platform == 'win32'",

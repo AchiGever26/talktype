@@ -1,9 +1,9 @@
-; Inno Setup script. Per-user install: no admin rights, fewer UAC/AV issues.
+﻿; Inno Setup script. Per-user install: no admin rights, fewer UAC/AV issues.
 ; Build: iscc packaging\installer.iss  (after PyInstaller has produced dist\TalkType)
 
 #define AppName "TalkType"
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "0.1.1"
 #endif
 
 [Setup]

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.1 — 2026-08-03
+
+- **Context-aware formatting**: output adapts to the target app — casual in chat
+  apps (Slack, Discord, WhatsApp…), full sentences in email (Outlook,
+  Thunderbird), verbatim in terminals, and as-spoken in AI assistants (Claude,
+  ChatGPT, Cursor…). Browser tabs are detected too: Gmail gets email style,
+  WhatsApp Web gets chat style, Perplexity/Gemini get prompt style.
+  Toggle in Settings → Cleanup.
+- **Clipboard hygiene**: dictations are excluded from Windows clipboard history
+  (Win+V) and cloud clipboard sync; your previous clipboard content is restored
+  in full fidelity — all formats, including images and copied files.
+- First-run wizard notes how text insertion works and how to switch to the
+  clipboard-free typing method.
+- Pinned the speech-engine dependency stack to verified versions for
+  reproducible builds.
+
 ## 0.1.0 — 2026-07-15
 
 First release.
