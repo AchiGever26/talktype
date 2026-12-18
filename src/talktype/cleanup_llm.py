@@ -159,14 +159,19 @@ def _anthropic(api_key: str, model: str, system: str, text: str) -> str:
     return resp.json()["content"][0]["text"].strip()
 
 
-def rewrite(text: str, settings: Settings, hint: str = "") -> str:
-    """Return the LLM-rewritten text, or the input unchanged on any failure.
+def rewrite(
+    text: str, settings: Settings, hint: str = "", fallback: str | None = None
+) -> str:
+    """Return the LLM-rewritten text; on any failure return `fallback` (when
+    given) or the input unchanged. The pipeline passes the rule-processed text
+    as fallback when `text` was deliberately left less processed for the LLM.
 
     `hint` is an optional context-formatting suffix for the system prompt
     (e.g. chat vs email vs terminal target).
     """
+    failed = fallback if fallback is not None else text
     if not settings.llm_enabled or not text.strip():
-        return text
+        return failed
     prompt = settings.llm_prompt + hint
     provider = settings.llm_provider
     if provider in LOCAL_PROVIDERS:
@@ -177,12 +182,12 @@ def rewrite(text: str, settings: Settings, hint: str = "") -> str:
         api_key = chatgpt_auth.get_access_token()
         if not api_key:
             log.warning("ChatGPT rewrite enabled but not signed in (or refresh failed)")
-            return text
+            return failed
     else:
         api_key = get_api_key(provider)
         if not api_key:
             log.warning("LLM cleanup enabled but no API key stored for %s", provider)
-            return text
+            return failed
     model = settings.llm_model or DEFAULT_MODELS.get(provider, "")
     try:
         if provider == "ollama":
@@ -204,11 +209,11 @@ def rewrite(text: str, settings: Settings, hint: str = "") -> str:
                 model = chatgpt_auth.pick_default_model()
                 if not model:
                     log.warning("No ChatGPT plan model available; using rule-cleaned text")
-                    return text
+                    return failed
             return _chatgpt_plan(api_key, model, prompt, text)
         if provider == "anthropic":
             return _anthropic(api_key, model, prompt, text)
         log.warning("Unknown LLM provider %r", provider)
     except Exception:
         log.exception("LLM cleanup failed; using rule-cleaned text")
-    return text
+    return failed

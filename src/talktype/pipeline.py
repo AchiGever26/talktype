@@ -42,12 +42,26 @@ class Pipeline:
         settings = formatting.apply_cleanup_level(
             settings, formatting.cleanup_level(self.settings, style)
         )
-        text = raw_text
-        if settings.backtrack_enabled:
-            text = backtrack.apply(text, language)
-        text = self.dictionary.apply(text)
-        text = cleanup_rules.clean(text, language, settings)
+        def ruled(t: str) -> str:
+            return cleanup_rules.clean(self.dictionary.apply(t), language, settings)
+
+        backtracked = (
+            backtrack.apply(raw_text, language)
+            if settings.backtrack_enabled
+            else raw_text
+        )
         if settings.llm_enabled:
-            text = cleanup_llm.rewrite(text, settings, hint=formatting.llm_hint(style))
+            # The LLM resolves spoken corrections itself, with full context —
+            # the rule-based backtrack deletes a whole clause and can eat words
+            # the speaker meant to keep. The rule result stays as the fallback
+            # for when the rewrite fails.
+            text = cleanup_llm.rewrite(
+                ruled(raw_text),
+                settings,
+                hint=formatting.llm_hint(style),
+                fallback=ruled(backtracked),
+            )
+        else:
+            text = ruled(backtracked)
         text = self.snippets.apply(text)
         return text

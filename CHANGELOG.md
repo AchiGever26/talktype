@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.3 — 2026-12-18
+
+- **Spoken corrections no longer eat the start of a sentence when AI rewrite
+  is on.** "תגיד לו שאני מגיע ביום רביעי, רגע לא, ביום חמישי" used to lose
+  "תגיד לו שאני מגיע" — the rule deletes a whole clause. With AI rewrite
+  enabled, the language model now resolves corrections itself (it keeps the
+  words you meant to keep); the rule-based delete remains as the path when
+  rewrite is off or the request fails.
+- The default rewrite prompt now mentions spoken self-corrections explicitly;
+  saved copies of the previous default prompt are migrated (a customized
+  prompt is left untouched).
+
 ## 0.3.2 — 2026-12-18
 
 Fixes from the first real-world test of 0.3.0:

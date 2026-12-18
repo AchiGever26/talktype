@@ -67,8 +67,9 @@ class Settings:
     llm_model: str = ""  # empty = provider default
     llm_prompt: str = (
         "Rewrite this dictated text: fix grammar and punctuation, remove filler words "
-        "and false starts, preserve the meaning and the language. Output only the "
-        "rewritten text."
+        "and false starts, apply spoken self-corrections like 'no wait' or 'scratch "
+        "that' (keep only the corrected version, drop the correction phrase), "
+        "preserve the meaning and the language. Output only the rewritten text."
     )
 
     # Injection
@@ -98,6 +99,15 @@ def load() -> Settings:
         return defaults
     known = {f.name for f in dataclasses.fields(Settings)}
     kwargs = {k: v for k, v in data.items() if k in known}
+    # One-time migration: saved copies of a previous default rewrite prompt
+    # follow the default forward (a customized prompt is left alone).
+    old_defaults = (
+        "Rewrite this dictated text: fix grammar and punctuation, remove filler "
+        "words and false starts, preserve the meaning and the language. Output "
+        "only the rewritten text.",
+    )
+    if kwargs.get("llm_prompt") in old_defaults:
+        kwargs.pop("llm_prompt")
     try:
         return Settings(**kwargs)
     except TypeError:
