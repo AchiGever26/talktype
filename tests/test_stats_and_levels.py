@@ -1,4 +1,5 @@
 from talktype import formatting
+from talktype.cleanup_rules import remove_fillers
 from talktype.config import Settings
 from talktype.history import History
 
@@ -46,3 +47,21 @@ def test_history_stats_empty(tmp_path):
     s = h.stats()
     assert s["dictations"] == 0 and s["words"] == 0 and s["avg_wpm"] == 0
     h.close()
+
+
+def test_you_know_kept_in_real_grammar():
+    out = remove_fillers("I wanted to let you know that the meeting moved", "en")
+    assert "let you know that" in out
+
+
+def test_you_know_removed_when_set_off():
+    assert remove_fillers("it was, you know, fine", "en") == "it was, fine"
+
+
+def test_stutter_collapsed_en():
+    out = remove_fillers("I think we uh we need it before um before the call", "en")
+    assert out == "I think we need it before the call"
+
+
+def test_hebrew_doubling_preserved():
+    assert "\u05d9\u05d5\u05dd \u05d9\u05d5\u05dd" in remove_fillers("\u05d0\u05e0\u05d9 \u05e8\u05e5 \u05d9\u05d5\u05dd \u05d9\u05d5\u05dd", "he")

@@ -108,7 +108,13 @@ def _chatgpt_plan(token: str, model: str, instructions: str, text: str) -> str:
         json={
             "model": model,
             "instructions": instructions,
-            "input": text,
+            # The plan endpoint requires the list form ("Input must be a list").
+            "input": [
+                {
+                    "role": "user",
+                    "content": [{"type": "input_text", "text": text}],
+                }
+            ],
             "store": False,
             "stream": True,
         },

@@ -47,8 +47,10 @@ def _pattern_for(language: str) -> re.Pattern | None:
     phrases = PHRASES.get(language) or PHRASES.get((language or "")[:2])
     if not phrases:
         return None
+    # ASR often punctuates inside the phrase ("no, wait", "רגע, לא"), so word
+    # gaps also swallow commas/ellipses.
     alternation = "|".join(
-        re.escape(p).replace(r"\ ", r"\s+")
+        re.escape(p).replace(r"\ ", r"[,…]*\s+(?:[,…]+\s*)*")
         for p in sorted(phrases, key=len, reverse=True)
     )
     # Word-bounded: no letter directly before/after (works for Hebrew too).

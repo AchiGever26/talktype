@@ -34,19 +34,37 @@ def load_fillers(language: str) -> list[str]:
 
 
 def remove_fillers(text: str, language: str, extra: list[str] | None = None) -> str:
-    fillers = load_fillers(language) + (extra or [])
+    fillers = sorted(set(load_fillers(language) + (extra or [])), key=len, reverse=True)
     if not fillers:
         return text
-    # Longest first so "you know" wins over "you".
-    fillers = sorted(set(fillers), key=len, reverse=True)
-    pattern = "|".join(re.escape(f) for f in fillers)
-    # A filler counts only when it stands alone between boundaries (start/end,
-    # punctuation, or spaces) — "um, " / ", uh," / " hmm." etc.
-    regex = re.compile(
-        rf"(?:(?<=^)|(?<=[\s,.!?…]))(?:{pattern})(?=$|[\s,.!?…])",
-        re.IGNORECASE,
-    )
-    text = regex.sub("", text)
+    single = [f for f in fillers if " " not in f]
+    multi = [f for f in fillers if " " in f]
+    if single:
+        pattern = "|".join(re.escape(f) for f in single)
+        # A filler counts only when it stands alone between boundaries (start/end,
+        # punctuation, or spaces) — "um, " / ", uh," / " hmm." etc.
+        text = re.sub(
+            rf"(?:(?<=^)|(?<=[\s,.!?…]))(?:{pattern})(?=$|[\s,.!?…])",
+            "",
+            text,
+            flags=re.IGNORECASE,
+        )
+    if multi:
+        # Phrases like "you know" / "I mean" are often real grammar ("let you
+        # know that…"), so they only count as fillers when punctuation sets
+        # them off on at least one side (", you know," / "I mean, …").
+        pattern = "|".join(re.escape(f) for f in multi)
+        text = re.sub(
+            rf"(?:(?:(?<=^)|(?<=[\s,.!?…]))(?:{pattern})(?=[,.!?…])"
+            rf"|(?:(?<=^)|(?<=[,.!?…]\s))(?:{pattern})(?=$|[\s,.!?…]))",
+            "",
+            text,
+            flags=re.IGNORECASE,
+        )
+    if language == "en":
+        # Collapse stutters left behind ("we uh we" -> "we we" -> "we"). English
+        # only: doubling is meaningful in Hebrew (יום יום) and some languages.
+        text = re.sub(r"\b([\w']+)(?:\s+\1\b)+", r"\1", text, flags=re.IGNORECASE)
     return normalize_punctuation(text)
 
 

@@ -49,3 +49,12 @@ def test_unknown_language_passthrough():
 def test_scratch_inside_word_not_matched():
     text = "the scratchpad is useful"
     assert backtrack.apply(text, "en") == text
+
+
+def test_trigger_with_internal_comma_en():
+    # ASR often writes "No, wait" - the comma must not break the trigger.
+    assert backtrack.apply("meet on Monday, no, wait, Tuesday", "en") == "Tuesday"
+
+
+def test_trigger_with_internal_comma_he():
+    assert backtrack.apply("\u05d1\u05d9\u05d5\u05dd \u05e8\u05d1\u05d9\u05e2\u05d9, \u05e8\u05d2\u05e2, \u05dc\u05d0, \u05d1\u05d9\u05d5\u05dd \u05d7\u05de\u05d9\u05e9\u05d9", "he") == "\u05d1\u05d9\u05d5\u05dd \u05d7\u05de\u05d9\u05e9\u05d9"

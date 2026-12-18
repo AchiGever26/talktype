@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.2 — 2026-12-18
+
+Fixes from the first real-world test of 0.3.0:
+
+- **ChatGPT plan rewrites actually work now.** Every request had failed with
+  a silent 400 ("Input must be a list") and fallen back to rule-only cleanup;
+  the request now uses the message-list form the plan endpoint requires.
+- **"you know" / "I mean" are no longer deleted out of real sentences** ("let
+  you know that…" stayed intact). Multi-word fillers are only removed when
+  punctuation sets them off (", you know,").
+- **Stutter collapse (English):** "we we", "before before" and similar doubles
+  left behind by filler removal are now collapsed. English only — doubling is
+  meaningful in Hebrew (יום יום).
+- **Spoken corrections survive ASR commas:** "no, wait" and "רגע, לא" now
+  trigger the correction even though the recognizer punctuates inside them.
+
 ## 0.3.1 — 2026-12-18
 
 - Fixed a sideways scrollbar in Settings → Cleanup when "ChatGPT plan" was the

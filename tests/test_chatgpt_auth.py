@@ -129,9 +129,19 @@ def test_chatgpt_plan_sse_parsing(monkeypatch):
         def iter_lines(self):
             return iter(lines)
 
-    monkeypatch.setattr(cleanup_llm.httpx, "stream", lambda *a, **k: FakeStream())
+    sent = {}
+
+    def fake_stream(*a, **k):
+        sent.update(k.get("json", {}))
+        return FakeStream()
+
+    monkeypatch.setattr(cleanup_llm.httpx, "stream", fake_stream)
     out = cleanup_llm._chatgpt_plan("tok", "gpt-x", "rewrite", "text")
     assert out == "Hello world"
+    # The plan endpoint rejects a plain string ("Input must be a list").
+    assert isinstance(sent["input"], list)
+    assert sent["input"][0]["content"][0]["text"] == "text"
+    assert sent["store"] is False and sent["stream"] is True
 
 
 def test_chatgpt_plan_incomplete_stream_raises(monkeypatch):
