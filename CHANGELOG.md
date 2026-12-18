@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.5 — 2026-12-18
+
+- **Mixed Hebrew/English dictations keep both halves.** Language detection on
+  a mixed clip is a coin flip, and when it picked English, the English-only
+  engine (Parakeet) garbled the Hebrew half and the AI rewrite then deleted
+  it. Now any clip with a meaningful Hebrew probability (≥0.2) routes to the
+  Hebrew engine, which transcribes both languages well — speak in whatever
+  order you like.
+
 ## 0.3.4 — 2026-12-18
 
 - **AI-rewrite failures are no longer silent.** When the provider rejects a

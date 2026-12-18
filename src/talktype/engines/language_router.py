@@ -20,6 +20,11 @@ log = logging.getLogger(__name__)
 
 LID_MODEL = "base"  # small enough to be near-instant, good-enough language ID
 
+# Mixed-language clips split the language-ID probabilities, and only the
+# Hebrew engine (whisper) can transcribe both languages — Parakeet garbles
+# Hebrew beyond recovery. So any meaningful Hebrew signal routes to it.
+MIXED_HEBREW_THRESHOLD = 0.2
+
 
 class LanguageRouter:
     """Lazily loads and caches engines; thread-confined to the transcriber worker."""
@@ -81,7 +86,15 @@ class LanguageRouter:
         enabled = self.settings.enabled_languages
         if len(enabled) == 1:
             return enabled[0]
-        lang = self._lid_engine().detect_language(audio)
+        lang, probs = self._lid_engine().detect_language_scores(audio)
+        p_he = probs.get("he", 0.0)
+        if "he" in enabled and lang != "he" and p_he >= MIXED_HEBREW_THRESHOLD:
+            log.info(
+                "Probably mixed-language audio (top=%s, p_he=%.2f); using Hebrew engine",
+                lang,
+                p_he,
+            )
+            return "he"
         # Constrain to the user's enabled languages when the guess is outside them.
         if enabled and lang not in enabled:
             log.debug("LID said %r, not in enabled %r; keeping detection", lang, enabled)

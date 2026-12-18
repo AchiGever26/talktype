@@ -50,14 +50,18 @@ class WhisperEngine(Engine):
 
     def detect_language(self, audio: np.ndarray) -> str:
         """Cheap language-ID pass (uses only the first 30 s window)."""
+        return self.detect_language_scores(audio)[0]
+
+    def detect_language_scores(self, audio: np.ndarray) -> tuple[str, dict[str, float]]:
+        """Top language plus the probability of every candidate language."""
         try:
-            lang, prob, _scores = self.model.detect_language(audio)
+            lang, prob, scores = self.model.detect_language(audio)
             log.debug("Detected language %s (p=%.2f)", lang, prob)
-            return lang
+            return lang, dict(scores or [])
         except AttributeError:
             # Older faster-whisper: fall back to a metadata-only transcribe call.
             _segments, info = self.model.transcribe(audio[: 16000 * 10], beam_size=1)
-            return info.language
+            return info.language, {}
 
     def unload(self) -> None:
         self.model = None
