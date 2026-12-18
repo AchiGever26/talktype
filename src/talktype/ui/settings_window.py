@@ -478,6 +478,7 @@ class SettingsWindow(QWidget):
         self._signin_thread: SignInThread | None = None
         chatgpt_status = QLabel()
         chatgpt_status.setOpenExternalLinks(True)
+        chatgpt_status.setWordWrap(True)
         signin_btn = QPushButton("Continue with ChatGPT")
         signout_btn = QPushButton("Sign out")
         chatgpt_row = QHBoxLayout()

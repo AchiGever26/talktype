@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1 — 2026-12-18
+
+- Fixed a sideways scrollbar in Settings → Cleanup when "ChatGPT plan" was the
+  selected provider (the sign-in status line now wraps).
+
 ## 0.3.0 — 2026-12-18
 
 - **Sign in with ChatGPT** — the first no-API-key cloud option: pick "ChatGPT
