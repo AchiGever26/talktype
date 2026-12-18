@@ -115,7 +115,18 @@ class LanguageRouter:
                 )
                 return "he", True
         elif lang == "he" and "en" in enabled:
-            p_en = max(probs.get("en", 0.0), tail_probs.get("en", 0.0))
+            head_probs: dict[str, float] = {}
+            if len(audio) > 12 * SAMPLE_RATE:
+                # Mirror of the tail check: an English opening before a Hebrew
+                # body leaves no English in the tail or the whole-clip score.
+                _head_lang, head_probs = lid.detect_language_scores(
+                    audio[: 10 * SAMPLE_RATE]
+                )
+            p_en = max(
+                probs.get("en", 0.0),
+                tail_probs.get("en", 0.0),
+                head_probs.get("en", 0.0),
+            )
             if p_en >= MIXED_HEBREW_THRESHOLD:
                 return "he", True
         # Constrain to the user's enabled languages when the guess is outside them.

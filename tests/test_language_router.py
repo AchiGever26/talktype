@@ -182,3 +182,24 @@ def test_mix_suspected_but_windows_say_one_language():
     result = r.transcribe(audio)
     assert result.text == "EN TEXT"
     assert not engines["ivrit"].calls
+
+
+def test_english_head_before_hebrew_body_suspects_mix():
+    # Whole clip and tail both score Hebrew; only the first 10 s reveal the
+    # English opening. The head scan must trip the mixed heuristic.
+    class HeadEnglishLid:
+        def __init__(self):
+            self.calls = 0
+
+        def detect_language_scores(self, audio):
+            self.calls += 1
+            if self.calls == 1:  # whole clip
+                return "he", {"he": 0.75, "en": 0.1}
+            if self.calls == 2:  # tail (last 10 s)
+                return "he", {"he": 0.9, "en": 0.03}
+            return "en", {"en": 0.8, "he": 0.15}  # head (first 10 s)
+
+    r = LanguageRouter(Settings(enabled_languages=["en", "he"]))
+    r._lid = HeadEnglishLid()
+    audio = np.full(19 * SR, 0.1, np.float32)
+    assert r._detect(audio) == ("he", True)

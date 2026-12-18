@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.9 — 2026-12-18
+
+- The mixed-clip check now also listens to the **first** 10 seconds: an
+  English opening before a Hebrew body left no English in the whole-clip or
+  tail scores, so the clip was transcribed as Hebrew only. (Mirror of the
+  0.3.6 tail check; found via the routing log of a real dictation.)
+
 ## 0.3.8 — 2026-12-18
 
 - **Sharper language-switch detection.** Windows now vote Hebrew-vs-English
