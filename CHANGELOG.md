@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.6 — 2026-12-18
+
+- **English-then-Hebrew dictations keep the Hebrew half too.** 0.3.5 fixed
+  Hebrew-first clips, but a clip that *starts* in English drowns out the
+  switch in the whole-clip language score. Language ID now also listens to
+  the last 10 seconds separately; a Hebrew tail routes the clip to the
+  Hebrew engine.
+
 ## 0.3.5 — 2026-12-18
 
 - **Mixed Hebrew/English dictations keep both halves.** Language detection on

@@ -86,13 +86,27 @@ class LanguageRouter:
         enabled = self.settings.enabled_languages
         if len(enabled) == 1:
             return enabled[0]
-        lang, probs = self._lid_engine().detect_language_scores(audio)
+        lid = self._lid_engine()
+        lang, probs = lid.detect_language_scores(audio)
         p_he = probs.get("he", 0.0)
-        if "he" in enabled and lang != "he" and p_he >= MIXED_HEBREW_THRESHOLD:
+        tail_p_he = 0.0
+        if "he" in enabled and lang != "he" and len(audio) > 12 * 16000:
+            # A clip that starts in one language drowns out a switch later on,
+            # so a code-switched tail never moves the whole-clip score. Listen
+            # to the last 10 s separately — in a mixed clip it is usually pure.
+            _tail_lang, tail_probs = lid.detect_language_scores(audio[-10 * 16000 :])
+            tail_p_he = tail_probs.get("he", 0.0)
+        if (
+            "he" in enabled
+            and lang != "he"
+            and max(p_he, tail_p_he) >= MIXED_HEBREW_THRESHOLD
+        ):
             log.info(
-                "Probably mixed-language audio (top=%s, p_he=%.2f); using Hebrew engine",
+                "Probably mixed-language audio (top=%s, p_he=%.2f, tail p_he=%.2f); "
+                "using Hebrew engine",
                 lang,
                 p_he,
+                tail_p_he,
             )
             return "he"
         # Constrain to the user's enabled languages when the guess is outside them.
