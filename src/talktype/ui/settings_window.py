@@ -38,6 +38,24 @@ log = logging.getLogger(__name__)
 from talktype.languages import LANGUAGES as LANGUAGE_CHOICES  # noqa: E402
 
 
+class SignInThread(QThread):
+    """Runs the ChatGPT browser sign-in off the UI thread."""
+
+    finished_ok = Signal(str)  # account label
+    failed = Signal(str)
+
+    def run(self) -> None:
+        try:
+            from talktype import chatgpt_auth
+
+            label = chatgpt_auth.sign_in()
+            chatgpt_auth.pick_default_model(refresh=True)
+            self.finished_ok.emit(label)
+        except Exception as exc:
+            log.exception("ChatGPT sign-in failed")
+            self.failed.emit(str(exc))
+
+
 class DownloadThread(QThread):
     finished_ok = Signal(str)
     failed = Signal(str, str)
@@ -411,6 +429,7 @@ class SettingsWindow(QWidget):
 
         provider = QComboBox()
         provider.addItem("Ollama (local — private)", "ollama")
+        provider.addItem("ChatGPT plan (sign in — no API key)", "chatgpt")
         provider.addItem("Google Gemini (cloud — free-tier API key)", "gemini")
         for name in ("openai", "anthropic", "groq"):
             provider.addItem(name.capitalize() + " (cloud — your API key)", name)
@@ -453,9 +472,95 @@ class SettingsWindow(QWidget):
         holder.setLayout(row)
         gform.addRow("API key:", holder)
 
+        # Sign in with ChatGPT (plan usage, no key).
+        from talktype import chatgpt_auth
+
+        self._signin_thread: SignInThread | None = None
+        chatgpt_status = QLabel()
+        chatgpt_status.setOpenExternalLinks(True)
+        signin_btn = QPushButton("Continue with ChatGPT")
+        signout_btn = QPushButton("Sign out")
+        chatgpt_row = QHBoxLayout()
+        chatgpt_row.addWidget(signin_btn)
+        chatgpt_row.addWidget(signout_btn)
+        chatgpt_row.addStretch()
+        chatgpt_holder = QWidget()
+        chatgpt_holder.setLayout(chatgpt_row)
+        gform.addRow("ChatGPT account:", chatgpt_holder)
+        gform.addRow("", chatgpt_status)
+
+        def _chatgpt_refresh_status():
+            if chatgpt_auth.signed_in():
+                who = chatgpt_auth.account_label()
+                chatgpt_status.setText(
+                    f"✅ Using your ChatGPT plan as <b>{who}</b> — "
+                    "<a href='https://chatgpt.com/settings/usage'>Manage usage</a>"
+                )
+                signin_btn.setText("Switch account")
+                signout_btn.show()
+            else:
+                chatgpt_status.setText(
+                    "Not signed in. Your browser will open; approve TalkType and "
+                    "rewrites will use your ChatGPT Plus/Pro plan — no API key."
+                )
+                signin_btn.setText("Continue with ChatGPT")
+                signout_btn.hide()
+
+        def _signin_done(label: str):
+            self._signin_thread = None
+            signin_btn.setEnabled(True)
+            _chatgpt_refresh_status()
+            QMessageBox.information(
+                self,
+                "Connected to ChatGPT",
+                f"Signed in as {label}.\n\nAI rewrites will now use your ChatGPT "
+                "plan's included usage. You can disconnect TalkType anytime at "
+                "chatgpt.com/settings.",
+            )
+
+        def _signin_failed(message: str):
+            self._signin_thread = None
+            signin_btn.setEnabled(True)
+            _chatgpt_refresh_status()
+            QMessageBox.warning(self, "ChatGPT sign-in failed", message)
+
+        def _start_signin():
+            if self._signin_thread is not None:
+                return
+            signin_btn.setEnabled(False)
+            self._signin_thread = SignInThread()
+            self._signin_thread.finished_ok.connect(_signin_done)
+            self._signin_thread.failed.connect(_signin_failed)
+            self._signin_thread.start()
+
+        def _sign_out():
+            chatgpt_auth.sign_out()
+            _chatgpt_refresh_status()
+
+        signin_btn.clicked.connect(_start_signin)
+        signout_btn.clicked.connect(_sign_out)
+        _chatgpt_refresh_status()
+
         def _provider_changed():
             name = provider.currentData()
             local = name in cleanup_llm.LOCAL_PROVIDERS
+            is_chatgpt = name == "chatgpt"
+            chatgpt_holder.setVisible(is_chatgpt)
+            chatgpt_status.setVisible(is_chatgpt)
+            if is_chatgpt:
+                _chatgpt_refresh_status()
+                privacy.setText(
+                    "⚠️ <b>Privacy note:</b> your dictated text WILL be sent over the "
+                    "internet to OpenAI for rewriting, using your own ChatGPT plan "
+                    "(Plus/Pro). No API key is involved and requests are not stored "
+                    "by TalkType. Audio itself never leaves this PC."
+                )
+                privacy.setStyleSheet("color: #b71c1c; font-weight: bold;")
+                privacy.setOpenExternalLinks(True)
+                ollama_url.setEnabled(False)
+                key_edit.setEnabled(False)
+                save_key.setEnabled(False)
+                return
             if local:
                 privacy.setText(
                     "✅ <b>Local:</b> rewriting runs on this PC via Ollama — your text never "
@@ -652,7 +757,7 @@ class SettingsWindow(QWidget):
             "<p>Free, open-source voice dictation for Windows.</p>"
             "<p>Transcription runs entirely on this PC. Audio never leaves your machine.<br>"
             "The optional AI rewrite (off by default) is local too when using Ollama;<br>"
-            "only the cloud providers (Gemini/OpenAI/Anthropic/Groq, your own key) send text online.</p>"
+            "only the cloud providers (ChatGPT sign-in, or Gemini/OpenAI/Anthropic/Groq keys) send text online.</p>"
             "<p>Engines: NVIDIA Parakeet TDT v3 (English + European), ivrit.ai Whisper (Hebrew),<br>"
             "OpenAI Whisper via faster-whisper (99 languages).</p>"
             "<p>MIT license.</p>"

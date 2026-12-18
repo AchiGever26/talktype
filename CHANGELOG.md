@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 — 2026-12-18
+
+- **Sign in with ChatGPT** — the first no-API-key cloud option: pick "ChatGPT
+  plan" as the AI-rewrite provider, click "Continue with ChatGPT", approve in
+  the browser, and rewrites draw on your ChatGPT Plus/Pro plan's included
+  usage (OpenAI's official flow for open-source apps: OAuth + PKCE, dynamic
+  client registration, loopback redirect; tokens stored locally, rotating
+  refresh, Sign out revokes). Manage or disconnect anytime at
+  chatgpt.com/settings/usage.
+
 ## 0.2.1 — 2026-12-18
 
 - **Google Gemini as an AI-rewrite provider** — the easiest way to try cloud

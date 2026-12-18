@@ -21,10 +21,15 @@ system, and sends no telemetry or analytics of any kind.
 ## The only feature that can send data off your device
 
 TalkType includes an **optional, off-by-default** "AI rewrite" feature. If — and
-only if — you explicitly enable it and choose a **cloud** provider (OpenAI,
-Anthropic, or Groq), the transcribed **text** (never the audio) is sent to that
-provider using your own API key, so their privacy policy then applies to that
-text. Choosing the **Ollama** provider keeps rewriting fully local. When AI
+only if — you explicitly enable it and choose a **cloud** provider (ChatGPT
+plan sign-in, Google Gemini, OpenAI, Anthropic, or Groq), the transcribed
+**text** (never the audio) is sent to that provider — with your own API key,
+or for the ChatGPT option with the account you signed in with — so their
+privacy policy then applies to that text. Two specifics: on Gemini's **free
+tier** Google may use the text to improve its products (the paid tier does
+not), and the ChatGPT sign-in stores its login tokens in a file under
+`%APPDATA%\TalkType` that you can delete (or use Sign out) at any time.
+Choosing the **Ollama** provider keeps rewriting fully local. When AI
 rewrite is disabled, TalkType makes no network connections except to download
 speech models.
 

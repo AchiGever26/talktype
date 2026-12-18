@@ -7,6 +7,10 @@ Providers:
   machine, and the settings UI warns about that explicitly. Gemini has a
   no-card free tier (AI Studio key), but on that tier Google may use prompts
   to improve its products — the UI says so.
+- "chatgpt" — Sign in with ChatGPT: rewrites draw on the user's ChatGPT
+  Plus/Pro plan via OAuth (see chatgpt_auth.py). Per OpenAI's rules for this
+  flow, requests go to the public Responses API with store=false and
+  stream=true, and may not set temperature or system messages.
 
 Future: Windows Phi Silica (on-device Rewrite skill via the Windows AI APIs) is a
 planned fourth backend once its GPU/CPU rollout leaves Insider builds.
@@ -14,6 +18,7 @@ planned fourth backend once its GPU/CPU rollout leaves Insider builds.
 On any failure the rule-cleaned text is used unchanged.
 """
 
+import json
 import logging
 
 import httpx
@@ -31,7 +36,11 @@ DEFAULT_MODELS = {
     "anthropic": "claude-haiku-4-5-20251001",
     "groq": "llama-3.3-70b-versatile",
     "gemini": "gemini-3.5-flash-lite",
+    "chatgpt": "",  # resolved from the signed-in account's model list
 }
+
+# Providers that authenticate by sign-in instead of a stored API key.
+OAUTH_PROVIDERS = {"chatgpt"}
 
 # Gemini's OpenAI-compatible endpoint; the Bearer token is the AI Studio key.
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
@@ -86,6 +95,48 @@ def _openai_style(
     return resp.json()["choices"][0]["message"]["content"].strip()
 
 
+def _chatgpt_plan(token: str, model: str, instructions: str, text: str) -> str:
+    """Responses API on the user's ChatGPT plan. store=false + stream=true are
+    mandatory in this flow; the reply is assembled from output_text deltas and
+    only trusted once response.completed arrives."""
+    chunks: list[str] = []
+    completed = False
+    with httpx.stream(
+        "POST",
+        "https://api.openai.com/v1/responses",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "model": model,
+            "instructions": instructions,
+            "input": text,
+            "store": False,
+            "stream": True,
+        },
+        timeout=TIMEOUT_SECONDS * 3,
+    ) as resp:
+        resp.raise_for_status()
+        for line in resp.iter_lines():
+            if not line.startswith("data:"):
+                continue
+            payload = line[5:].strip()
+            if not payload or payload == "[DONE]":
+                continue
+            try:
+                event = json.loads(payload)
+            except json.JSONDecodeError:
+                continue
+            etype = event.get("type", "")
+            if etype == "response.output_text.delta":
+                chunks.append(event.get("delta", ""))
+            elif etype == "response.completed":
+                completed = True
+            elif etype in ("response.failed", "error"):
+                raise RuntimeError(f"ChatGPT plan request failed: {event}")
+    if not completed:
+        raise RuntimeError("ChatGPT plan response ended before completion")
+    return "".join(chunks).strip()
+
+
 def _anthropic(api_key: str, model: str, system: str, text: str) -> str:
     resp = httpx.post(
         "https://api.anthropic.com/v1/messages",
@@ -114,6 +165,13 @@ def rewrite(text: str, settings: Settings, hint: str = "") -> str:
     provider = settings.llm_provider
     if provider in LOCAL_PROVIDERS:
         api_key = "ollama"  # Ollama ignores the Authorization header
+    elif provider in OAUTH_PROVIDERS:
+        from talktype import chatgpt_auth
+
+        api_key = chatgpt_auth.get_access_token()
+        if not api_key:
+            log.warning("ChatGPT rewrite enabled but not signed in (or refresh failed)")
+            return text
     else:
         api_key = get_api_key(provider)
         if not api_key:
@@ -133,6 +191,15 @@ def rewrite(text: str, settings: Settings, hint: str = "") -> str:
             return _openai_style("https://api.groq.com/openai/v1", api_key, model, prompt, text)
         if provider == "gemini":
             return _openai_style(GEMINI_BASE_URL, api_key, model, prompt, text)
+        if provider == "chatgpt":
+            if not model:
+                from talktype import chatgpt_auth
+
+                model = chatgpt_auth.pick_default_model()
+                if not model:
+                    log.warning("No ChatGPT plan model available; using rule-cleaned text")
+                    return text
+            return _chatgpt_plan(api_key, model, prompt, text)
         if provider == "anthropic":
             return _anthropic(api_key, model, prompt, text)
         log.warning("Unknown LLM provider %r", provider)
