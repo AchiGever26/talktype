@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1 — 2026-12-18
+
+- **Google Gemini as an AI-rewrite provider** — the easiest way to try cloud
+  rewriting: a free API key from Google AI Studio (no credit card), default
+  model `gemini-3.5-flash-lite`. The settings screen notes that on the free
+  tier Google may use your text to improve its products (the paid tier does
+  not). As with every cloud provider, this is opt-in and off by default.
+
 ## 0.2.0 — 2026-12-18
 
 - **Spoken corrections**: say "scratch that", "no wait", "forget that" (or in

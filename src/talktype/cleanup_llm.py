@@ -2,9 +2,11 @@
 
 Providers:
 - "ollama"  — a local Ollama server (http://localhost:11434). Text stays on-device.
-- "openai" / "anthropic" / "groq" — cloud APIs with the user's own key. These are
-  the ONLY code paths that ever send transcript text off the machine, and the
-  settings UI warns about that explicitly.
+- "openai" / "anthropic" / "groq" / "gemini" — cloud APIs with the user's own
+  key. These are the ONLY code paths that ever send transcript text off the
+  machine, and the settings UI warns about that explicitly. Gemini has a
+  no-card free tier (AI Studio key), but on that tier Google may use prompts
+  to improve its products — the UI says so.
 
 Future: Windows Phi Silica (on-device Rewrite skill via the Windows AI APIs) is a
 planned fourth backend once its GPU/CPU rollout leaves Insider builds.
@@ -28,7 +30,11 @@ DEFAULT_MODELS = {
     "openai": "gpt-4o-mini",
     "anthropic": "claude-haiku-4-5-20251001",
     "groq": "llama-3.3-70b-versatile",
+    "gemini": "gemini-3.5-flash-lite",
 }
+
+# Gemini's OpenAI-compatible endpoint; the Bearer token is the AI Studio key.
+GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
 
 LOCAL_PROVIDERS = {"ollama"}  # no API key, nothing leaves the machine
 
@@ -125,6 +131,8 @@ def rewrite(text: str, settings: Settings, hint: str = "") -> str:
             return _openai_style("https://api.openai.com/v1", api_key, model, prompt, text)
         if provider == "groq":
             return _openai_style("https://api.groq.com/openai/v1", api_key, model, prompt, text)
+        if provider == "gemini":
+            return _openai_style(GEMINI_BASE_URL, api_key, model, prompt, text)
         if provider == "anthropic":
             return _anthropic(api_key, model, prompt, text)
         log.warning("Unknown LLM provider %r", provider)

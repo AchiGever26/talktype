@@ -411,6 +411,7 @@ class SettingsWindow(QWidget):
 
         provider = QComboBox()
         provider.addItem("Ollama (local — private)", "ollama")
+        provider.addItem("Google Gemini (cloud — free-tier API key)", "gemini")
         for name in ("openai", "anthropic", "groq"):
             provider.addItem(name.capitalize() + " (cloud — your API key)", name)
         idx = provider.findData(self.settings.llm_provider)
@@ -462,6 +463,16 @@ class SettingsWindow(QWidget):
                     "to be installed and running."
                 )
                 privacy.setStyleSheet("color: #2e7d32;")
+            elif name == "gemini":
+                privacy.setText(
+                    "⚠️ <b>Privacy note:</b> your dictated text WILL be sent over the "
+                    "internet to Google's servers for rewriting. Get a free key at "
+                    "<a href='https://aistudio.google.com/apikey'>aistudio.google.com</a> "
+                    "(no credit card). On the <b>free tier Google may use your text to "
+                    "improve its products</b>; the paid tier does not. "
+                    "Audio itself never leaves this PC."
+                )
+                privacy.setStyleSheet("color: #b71c1c; font-weight: bold;")
             else:
                 privacy.setText(
                     f"⚠️ <b>Privacy note:</b> your dictated text WILL be sent over the "
@@ -641,7 +652,7 @@ class SettingsWindow(QWidget):
             "<p>Free, open-source voice dictation for Windows.</p>"
             "<p>Transcription runs entirely on this PC. Audio never leaves your machine.<br>"
             "The optional AI rewrite (off by default) is local too when using Ollama;<br>"
-            "only the cloud providers (OpenAI/Anthropic/Groq, your own key) send text online.</p>"
+            "only the cloud providers (Gemini/OpenAI/Anthropic/Groq, your own key) send text online.</p>"
             "<p>Engines: NVIDIA Parakeet TDT v3 (English + European), ivrit.ai Whisper (Hebrew),<br>"
             "OpenAI Whisper via faster-whisper (99 languages).</p>"
             "<p>MIT license.</p>"

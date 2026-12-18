@@ -20,6 +20,7 @@ Inspired by the best of OpenFlow and Wispr Flow but free forever, open source, a
 - **Context-aware formatting** — the same speech comes out right for where you're dictating: casual in chat apps (Slack, Discord, WhatsApp), full sentences in email, left verbatim in terminals (no capitalization "fixes" on your shell commands) and in AI assistants (Claude, ChatGPT, Perplexity, Gemini). Even browser tabs are detected: Gmail gets email style, WhatsApp Web gets chat style
 - **AI rewrite (optional, opt-in)** — full LLM-powered rewriting of messy speech:
   - **Ollama** — runs locally on your PC, nothing leaves your machine (requires [Ollama](https://ollama.com))
+  - **Google Gemini** — free-tier API key from [Google AI Studio](https://aistudio.google.com/apikey), no credit card. ⚠️ Text goes to Google's servers, and on the free tier Google may use it to improve its products
   - **OpenAI / Anthropic / Groq** — bring your own API key. ⚠️ These send your dictated *text* (never audio) to the provider's servers; the settings screen warns you before you turn it on
   - *Planned:* Windows **Phi Silica** (the built-in on-device rewrite model on Copilot+ PCs) once Microsoft's GPU/CPU rollout stabilizes
 - **Spoken corrections** — say "scratch that", "no wait" (or "מחק את זה") and the phrase you just said is removed before the text is inserted
