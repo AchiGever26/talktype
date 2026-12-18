@@ -27,7 +27,6 @@ MIXED_HEBREW_THRESHOLD = 0.2
 
 SAMPLE_RATE = 16000
 LID_WINDOW_S = 5  # per-window language labels when a mix is suspected
-SWITCH_CONFIDENCE = 0.6  # a window must be this sure to change the label
 MAX_SEGMENTS = 6  # safety cap for pathological label flip-flop
 
 
@@ -137,9 +136,12 @@ class LanguageRouter:
             chunk = audio[start:end]
             lang = None
             if end - start >= SAMPLE_RATE and float(np.sqrt(np.mean(chunk * chunk))) > 1e-4:
-                top, probs = lid.detect_language_scores(chunk)
-                if probs.get(top, 0.0) >= SWITCH_CONFIDENCE:
-                    lang = top
+                # Head-to-head Hebrew vs English: on a binary choice the model
+                # is decisive even where its 99-language top pick is unsure.
+                _top, probs = lid.detect_language_scores(chunk)
+                p_he, p_en = probs.get("he", 0.0), probs.get("en", 0.0)
+                if p_he or p_en:
+                    lang = "he" if p_he >= p_en else "en"
             raw.append([start, end, lang])
         for i in range(1, len(raw)):
             if raw[i][2] is None:
@@ -157,17 +159,38 @@ class LanguageRouter:
                 runs.append([start, end, lang])
         return runs
 
-    def _quiet_point(self, audio: np.ndarray, around: int) -> int:
-        """Snap a split to the quietest 200 ms within ±1.5 s, between words."""
+    def _quiet_point(self, audio: np.ndarray, around: int, radius_s: float = 1.5) -> int:
+        """Snap a split to the quietest 200 ms nearby, between words."""
         frame = int(0.2 * SAMPLE_RATE)
-        lo = max(0, around - int(1.5 * SAMPLE_RATE))
-        hi = min(len(audio), around + int(1.5 * SAMPLE_RATE))
+        lo = max(0, around - int(radius_s * SAMPLE_RATE))
+        hi = min(len(audio), around + int(radius_s * SAMPLE_RATE))
         best, best_energy = around, float("inf")
         for s in range(lo, max(lo + 1, hi - frame), frame // 2):
             energy = float(np.mean(audio[s : s + frame] ** 2))
             if energy < best_energy:
                 best, best_energy = s + frame // 2, energy
         return best
+
+    def _refine_boundary(self, audio: np.ndarray, around: int) -> int:
+        """Pin the switch: 1.5 s strides over ±4 s, Hebrew vs English, then
+        snap the estimated flip to the nearest quiet moment."""
+        lid = self._lid_engine()
+        span = 4 * SAMPLE_RATE
+        sub = int(1.5 * SAMPLE_RATE)
+        hop = sub // 2
+        lo = max(0, around - span)
+        hi = min(len(audio), around + span)
+        centers: list[tuple[int, bool]] = []
+        for s in range(lo, max(lo + 1, hi - sub + 1), hop):
+            _top, probs = lid.detect_language_scores(audio[s : s + sub])
+            centers.append((s + sub // 2, probs.get("he", 0.0) >= probs.get("en", 0.0)))
+        if centers:
+            first = centers[0][1]
+            for i in range(1, len(centers)):
+                if centers[i][1] != first:
+                    est = (centers[i - 1][0] + centers[i][0]) // 2
+                    return self._quiet_point(audio, est, radius_s=1.0)
+        return self._quiet_point(audio, around)
 
     def _transcribe_mixed(
         self,
@@ -179,7 +202,7 @@ class LanguageRouter:
         """Each language segment goes to its own engine (code-switching)."""
         bounds = [0]
         for run in runs[:-1]:
-            bounds.append(self._quiet_point(audio, run[1]))
+            bounds.append(self._refine_boundary(audio, run[1]))
         bounds.append(len(audio))
         log.info(
             "Code-switched clip: %s",
@@ -216,6 +239,10 @@ class LanguageRouter:
                 runs = self._window_runs(audio)
                 if 1 < len(runs) <= MAX_SEGMENTS and len({r[2] for r in runs}) > 1:
                     return self._transcribe_mixed(audio, runs, hotwords, initial_prompt)
+                if runs:
+                    # The per-window pass looked closer than the whole-clip
+                    # score; believe it rather than forcing one language.
+                    language = runs[0][2]
             key = self.engine_key_for(language)
             engine = self._get_engine(key)
             log.info("Routing %.1fs audio (lang=%s) to engine %s", len(audio) / 16000, language, key)

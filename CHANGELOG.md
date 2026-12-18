@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.8 — 2026-12-18
+
+- **Sharper language-switch detection.** Windows now vote Hebrew-vs-English
+  head-to-head (decisive even where the 99-language top pick is unsure), the
+  detected boundary is re-scanned in 1.5-second strides to pin the actual
+  switch, and when a suspected mix turns out to be one language the window
+  verdict wins instead of forcing the Hebrew engine onto an English clip.
+  Fixes the two 0.3.7 misfires: a split landing seconds late, and a mixed
+  clip not splitting at all.
+
 ## 0.3.7 — 2026-12-18
 
 - **True code-switching: each language gets its own engine.** Routing a whole

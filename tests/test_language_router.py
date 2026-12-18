@@ -164,3 +164,21 @@ def test_pure_english_clip_uses_one_engine():
     result = r.transcribe(audio)
     assert result.text == "EN TEXT"
     assert not engines["ivrit"].calls
+
+
+def test_mix_suspected_but_windows_say_one_language():
+    # Whole-clip LID flagged a possible mix, but every window votes English:
+    # trust the windows, do not force the Hebrew engine on the clip.
+    audio = np.full(14 * SR, 0.15, np.float32)  # marker: "en top, he 0.4" = mixed
+
+    class AllEnglishWindows(MarkerLid):
+        def detect_language_scores(self, a):
+            if len(a) < 6 * SR:  # window/tail calls
+                return "en", {"en": 0.9, "he": 0.05}
+            return "en", {"en": 0.55, "he": 0.4}  # whole clip: suspicious
+
+    r, engines = _mixed_router()
+    r._lid = AllEnglishWindows()
+    result = r.transcribe(audio)
+    assert result.text == "EN TEXT"
+    assert not engines["ivrit"].calls
