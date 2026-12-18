@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.7 — 2026-12-18
+
+- **True code-switching: each language gets its own engine.** Routing a whole
+  mixed clip to one engine meant the other language came out garbled or
+  "translated" (0.3.6 kept both halves but decoded English speech as Hebrew).
+  When a mix is detected, the clip is now split at the language switch (at
+  the quietest moment near the boundary) and each segment is transcribed by
+  its best engine — English by Parakeet, Hebrew by ivrit — then joined.
+  Bonus: English names in mixed clips stop coming out phonetically Hebrew.
+
 ## 0.3.6 — 2026-12-18
 
 - **English-then-Hebrew dictations keep the Hebrew half too.** 0.3.5 fixed

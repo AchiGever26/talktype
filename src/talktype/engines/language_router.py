@@ -25,6 +25,11 @@ LID_MODEL = "base"  # small enough to be near-instant, good-enough language ID
 # Hebrew beyond recovery. So any meaningful Hebrew signal routes to it.
 MIXED_HEBREW_THRESHOLD = 0.2
 
+SAMPLE_RATE = 16000
+LID_WINDOW_S = 5  # per-window language labels when a mix is suspected
+SWITCH_CONFIDENCE = 0.6  # a window must be this sure to change the label
+MAX_SEGMENTS = 6  # safety cap for pathological label flip-flop
+
 
 class LanguageRouter:
     """Lazily loads and caches engines; thread-confined to the transcriber worker."""
@@ -83,36 +88,116 @@ class LanguageRouter:
         return "whisper"
 
     def detect_language(self, audio: np.ndarray) -> str:
+        return self._detect(audio)[0]
+
+    def _detect(self, audio: np.ndarray) -> tuple[str, bool]:
+        """Best single language for the clip, plus whether it looks mixed."""
         enabled = self.settings.enabled_languages
         if len(enabled) == 1:
-            return enabled[0]
+            return enabled[0], False
         lid = self._lid_engine()
         lang, probs = lid.detect_language_scores(audio)
-        p_he = probs.get("he", 0.0)
-        tail_p_he = 0.0
-        if "he" in enabled and lang != "he" and len(audio) > 12 * 16000:
+        tail_probs: dict[str, float] = {}
+        if "he" in enabled and len(audio) > 12 * SAMPLE_RATE:
             # A clip that starts in one language drowns out a switch later on,
             # so a code-switched tail never moves the whole-clip score. Listen
             # to the last 10 s separately — in a mixed clip it is usually pure.
-            _tail_lang, tail_probs = lid.detect_language_scores(audio[-10 * 16000 :])
-            tail_p_he = tail_probs.get("he", 0.0)
-        if (
-            "he" in enabled
-            and lang != "he"
-            and max(p_he, tail_p_he) >= MIXED_HEBREW_THRESHOLD
-        ):
-            log.info(
-                "Probably mixed-language audio (top=%s, p_he=%.2f, tail p_he=%.2f); "
-                "using Hebrew engine",
-                lang,
-                p_he,
-                tail_p_he,
+            _tail_lang, tail_probs = lid.detect_language_scores(
+                audio[-10 * SAMPLE_RATE :]
             )
-            return "he"
+        if "he" in enabled and lang != "he":
+            p_he = max(probs.get("he", 0.0), tail_probs.get("he", 0.0))
+            if p_he >= MIXED_HEBREW_THRESHOLD:
+                log.info(
+                    "Probably mixed-language audio (top=%s, p_he=%.2f); "
+                    "using Hebrew engine",
+                    lang,
+                    p_he,
+                )
+                return "he", True
+        elif lang == "he" and "en" in enabled:
+            p_en = max(probs.get("en", 0.0), tail_probs.get("en", 0.0))
+            if p_en >= MIXED_HEBREW_THRESHOLD:
+                return "he", True
         # Constrain to the user's enabled languages when the guess is outside them.
         if enabled and lang not in enabled:
             log.debug("LID said %r, not in enabled %r; keeping detection", lang, enabled)
-        return lang
+        return lang, False
+
+    def _window_runs(self, audio: np.ndarray) -> list[list]:
+        """Contiguous same-language runs of ~5 s windows: [[start, end, lang], …].
+
+        Quiet or unsure windows inherit a neighbor's label, so brief pauses
+        don't fragment a run."""
+        win = LID_WINDOW_S * SAMPLE_RATE
+        lid = self._lid_engine()
+        raw: list[list] = []
+        for start in range(0, len(audio), win):
+            end = min(start + win, len(audio))
+            chunk = audio[start:end]
+            lang = None
+            if end - start >= SAMPLE_RATE and float(np.sqrt(np.mean(chunk * chunk))) > 1e-4:
+                top, probs = lid.detect_language_scores(chunk)
+                if probs.get(top, 0.0) >= SWITCH_CONFIDENCE:
+                    lang = top
+            raw.append([start, end, lang])
+        for i in range(1, len(raw)):
+            if raw[i][2] is None:
+                raw[i][2] = raw[i - 1][2]
+        for i in range(len(raw) - 2, -1, -1):
+            if raw[i][2] is None:
+                raw[i][2] = raw[i + 1][2]
+        runs: list[list] = []
+        for start, end, lang in raw:
+            if lang is None:
+                continue
+            if runs and runs[-1][2] == lang:
+                runs[-1][1] = end
+            else:
+                runs.append([start, end, lang])
+        return runs
+
+    def _quiet_point(self, audio: np.ndarray, around: int) -> int:
+        """Snap a split to the quietest 200 ms within ±1.5 s, between words."""
+        frame = int(0.2 * SAMPLE_RATE)
+        lo = max(0, around - int(1.5 * SAMPLE_RATE))
+        hi = min(len(audio), around + int(1.5 * SAMPLE_RATE))
+        best, best_energy = around, float("inf")
+        for s in range(lo, max(lo + 1, hi - frame), frame // 2):
+            energy = float(np.mean(audio[s : s + frame] ** 2))
+            if energy < best_energy:
+                best, best_energy = s + frame // 2, energy
+        return best
+
+    def _transcribe_mixed(
+        self,
+        audio: np.ndarray,
+        runs: list[list],
+        hotwords: str | None,
+        initial_prompt: str | None,
+    ) -> TranscriptionResult:
+        """Each language segment goes to its own engine (code-switching)."""
+        bounds = [0]
+        for run in runs[:-1]:
+            bounds.append(self._quiet_point(audio, run[1]))
+        bounds.append(len(audio))
+        log.info(
+            "Code-switched clip: %s",
+            ", ".join(f"{(e - s) / SAMPLE_RATE:.0f}s {lang}" for s, e, lang in runs),
+        )
+        texts: list[str] = []
+        durations: dict[str, float] = {}
+        for i, (_s, _e, lang) in enumerate(runs):
+            seg = audio[bounds[i] : bounds[i + 1]]
+            engine = self._get_engine(self.engine_key_for(lang))
+            result = engine.transcribe(
+                seg, language=lang, hotwords=hotwords, initial_prompt=initial_prompt
+            )
+            if result.text.strip():
+                texts.append(result.text.strip())
+            durations[lang] = durations.get(lang, 0.0) + len(seg) / SAMPLE_RATE
+        dominant = max(durations, key=durations.get) if durations else runs[0][2]
+        return TranscriptionResult(text=" ".join(texts), language=dominant)
 
     def transcribe(
         self,
@@ -122,7 +207,15 @@ class LanguageRouter:
     ) -> TranscriptionResult:
         with self._lock:
             mode = self.settings.language_mode
-            language = self.detect_language(audio) if mode == "auto" else mode
+            mixed = False
+            if mode == "auto":
+                language, mixed = self._detect(audio)
+            else:
+                language = mode
+            if mixed:
+                runs = self._window_runs(audio)
+                if 1 < len(runs) <= MAX_SEGMENTS and len({r[2] for r in runs}) > 1:
+                    return self._transcribe_mixed(audio, runs, hotwords, initial_prompt)
             key = self.engine_key_for(language)
             engine = self._get_engine(key)
             log.info("Routing %.1fs audio (lang=%s) to engine %s", len(audio) / 16000, language, key)

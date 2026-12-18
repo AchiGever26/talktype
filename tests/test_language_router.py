@@ -76,3 +76,91 @@ def test_single_enabled_language_skips_lid():
     r = _router("en", {})
     r.settings = Settings(enabled_languages=["he"])
     assert r.detect_language(AUDIO) == "he"
+
+
+# --- code-switched clips: each half goes to its own engine ---------------
+
+from talktype.engines.base import TranscriptionResult  # noqa: E402
+
+SR = 16000
+
+
+class MarkerLid:
+    """Labels audio by its amplitude marker: 0.1 -> en, 0.2 -> he.
+
+    Whole-clip calls (mixed markers) report English on top with enough
+    Hebrew to trip the mixed heuristic."""
+
+    def detect_language_scores(self, audio):
+        m = float(np.mean(audio))
+        if m < 0.125:
+            return "en", {"en": 0.9, "he": 0.05}
+        if m > 0.175:
+            return "he", {"he": 0.9, "en": 0.05}
+        return "en", {"en": 0.55, "he": 0.4}
+
+
+class FakeEngine:
+    def __init__(self, name, text):
+        self.name = name
+        self.text = text
+        self.calls = []
+
+    def transcribe(self, audio, language=None, hotwords=None, initial_prompt=None):
+        self.calls.append((len(audio), language))
+        return TranscriptionResult(text=self.text, language=language or "")
+
+    def unload(self):
+        pass
+
+
+def _mixed_router():
+    r = LanguageRouter(Settings(enabled_languages=["en", "he"]))
+    r._lid = MarkerLid()
+    engines = {
+        "parakeet": FakeEngine("parakeet", "EN TEXT"),
+        "ivrit": FakeEngine("ivrit", "HE TEXT"),
+    }
+    r._get_engine = lambda key: engines[key]
+    return r, engines
+
+
+def test_code_switched_clip_splits_between_engines():
+    # 15 s English then 10 s Hebrew.
+    audio = np.concatenate(
+        [np.full(15 * SR, 0.1, np.float32), np.full(10 * SR, 0.2, np.float32)]
+    )
+    r, engines = _mixed_router()
+    result = r.transcribe(audio)
+    assert result.text == "EN TEXT HE TEXT"
+    assert result.language == "en"  # dominant by duration
+    assert engines["parakeet"].calls and engines["parakeet"].calls[0][1] == "en"
+    assert engines["ivrit"].calls and engines["ivrit"].calls[0][1] == "he"
+
+
+def test_hebrew_first_switch_keeps_order():
+    audio = np.concatenate(
+        [np.full(10 * SR, 0.2, np.float32), np.full(15 * SR, 0.1, np.float32)]
+    )
+    r, engines = _mixed_router()
+
+    # Whole-clip LID on this mix: Hebrew on top with meaningful English.
+    class HeTopLid(MarkerLid):
+        def detect_language_scores(self, audio):
+            m = float(np.mean(audio))
+            if 0.125 <= m <= 0.175:
+                return "he", {"he": 0.55, "en": 0.4}
+            return super().detect_language_scores(audio)
+
+    r._lid = HeTopLid()
+    result = r.transcribe(audio)
+    assert result.text == "HE TEXT EN TEXT"
+    assert result.language == "en"
+
+
+def test_pure_english_clip_uses_one_engine():
+    audio = np.full(20 * SR, 0.1, np.float32)
+    r, engines = _mixed_router()
+    result = r.transcribe(audio)
+    assert result.text == "EN TEXT"
+    assert not engines["ivrit"].calls
