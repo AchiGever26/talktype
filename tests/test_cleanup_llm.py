@@ -55,3 +55,26 @@ def test_gemini_routes_to_openai_style(monkeypatch):
     assert cleanup_llm.rewrite("hello", settings) == "rewritten"
     assert calls["base"] == cleanup_llm.GEMINI_BASE_URL
     assert calls["model"] == "gemini-3.5-flash-lite"
+
+
+def test_last_error_set_on_missing_key(monkeypatch):
+    import talktype.cleanup_llm as m
+    from talktype.config import Settings
+
+    monkeypatch.setattr(m, "get_api_key", lambda p: "")
+    m.last_error = None
+    out = m.rewrite("hello", Settings(llm_enabled=True, llm_provider="gemini"))
+    assert out == "hello"
+    assert m.last_error and "gemini" in m.last_error
+
+
+def test_last_error_cleared_on_success(monkeypatch):
+    import talktype.cleanup_llm as m
+    from talktype.config import Settings
+
+    monkeypatch.setattr(m, "get_api_key", lambda p: "k")
+    monkeypatch.setattr(m, "_openai_style", lambda *a, **kw: "clean")
+    m.last_error = "old failure"
+    out = m.rewrite("hello", Settings(llm_enabled=True, llm_provider="gemini"))
+    assert out == "clean"
+    assert m.last_error is None

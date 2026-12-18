@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.4 — 2026-12-18
+
+- **AI-rewrite failures are no longer silent.** When the provider rejects a
+  request (expired sign-in, missing key, no credits — e.g. Gemini's
+  "prepayment credits depleted"), TalkType now shows a tray notification with
+  the provider's actual error, once per distinct error, instead of quietly
+  pasting rule-cleaned text.
+
 ## 0.3.3 — 2026-12-18
 
 - **Spoken corrections no longer eat the start of a sentence when AI rewrite

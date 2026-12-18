@@ -42,6 +42,11 @@ DEFAULT_MODELS = {
 # Providers that authenticate by sign-in instead of a stored API key.
 OAUTH_PROVIDERS = {"chatgpt"}
 
+# Why the last rewrite fell back to rule-cleaned text (None after a success).
+# The app shows it to the user once per distinct message, so provider problems
+# (bad key, no credits, expired login) don't fail silently.
+last_error: str | None = None
+
 # Gemini's OpenAI-compatible endpoint; the Bearer token is the AI Studio key.
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
 
@@ -169,6 +174,7 @@ def rewrite(
     `hint` is an optional context-formatting suffix for the system prompt
     (e.g. chat vs email vs terminal target).
     """
+    global last_error
     failed = fallback if fallback is not None else text
     if not settings.llm_enabled or not text.strip():
         return failed
@@ -182,38 +188,55 @@ def rewrite(
         api_key = chatgpt_auth.get_access_token()
         if not api_key:
             log.warning("ChatGPT rewrite enabled but not signed in (or refresh failed)")
+            last_error = "ChatGPT: not signed in (or the session expired) — open Settings → Cleanup"
             return failed
     else:
         api_key = get_api_key(provider)
         if not api_key:
             log.warning("LLM cleanup enabled but no API key stored for %s", provider)
+            last_error = f"{provider}: no API key saved — open Settings → Cleanup"
             return failed
     model = settings.llm_model or DEFAULT_MODELS.get(provider, "")
     try:
+        out: str | None = None
         if provider == "ollama":
             base = settings.llm_ollama_url.rstrip("/")
             # Local models cold-load into RAM on the first call; allow extra time.
-            return _openai_style(
-                f"{base}/v1", api_key, model, prompt, text, timeout=30.0
-            )
-        if provider == "openai":
-            return _openai_style("https://api.openai.com/v1", api_key, model, prompt, text)
-        if provider == "groq":
-            return _openai_style("https://api.groq.com/openai/v1", api_key, model, prompt, text)
-        if provider == "gemini":
-            return _openai_style(GEMINI_BASE_URL, api_key, model, prompt, text)
-        if provider == "chatgpt":
+            out = _openai_style(f"{base}/v1", api_key, model, prompt, text, timeout=30.0)
+        elif provider == "openai":
+            out = _openai_style("https://api.openai.com/v1", api_key, model, prompt, text)
+        elif provider == "groq":
+            out = _openai_style("https://api.groq.com/openai/v1", api_key, model, prompt, text)
+        elif provider == "gemini":
+            out = _openai_style(GEMINI_BASE_URL, api_key, model, prompt, text)
+        elif provider == "chatgpt":
             if not model:
                 from talktype import chatgpt_auth
 
                 model = chatgpt_auth.pick_default_model()
-                if not model:
-                    log.warning("No ChatGPT plan model available; using rule-cleaned text")
-                    return failed
-            return _chatgpt_plan(api_key, model, prompt, text)
-        if provider == "anthropic":
-            return _anthropic(api_key, model, prompt, text)
-        log.warning("Unknown LLM provider %r", provider)
-    except Exception:
+            if not model:
+                log.warning("No ChatGPT plan model available; using rule-cleaned text")
+                last_error = "ChatGPT: no plan model available for this account"
+                return failed
+            out = _chatgpt_plan(api_key, model, prompt, text)
+        elif provider == "anthropic":
+            out = _anthropic(api_key, model, prompt, text)
+        else:
+            log.warning("Unknown LLM provider %r", provider)
+        if out is not None:
+            last_error = None
+            return out
+    except httpx.HTTPStatusError as exc:
         log.exception("LLM cleanup failed; using rule-cleaned text")
+        detail = ""
+        try:
+            body = exc.response.read().decode("utf-8", "replace")
+            detail = json.loads(body).get("error", {}).get("message", "") or body
+        except Exception:
+            pass
+        code = exc.response.status_code
+        last_error = f"{provider}: HTTP {code} — {detail[:160] or exc}"
+    except Exception as exc:
+        log.exception("LLM cleanup failed; using rule-cleaned text")
+        last_error = f"{provider}: {exc}"[:200]
     return failed

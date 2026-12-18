@@ -16,7 +16,7 @@ import numpy as np
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import QApplication
 
-from talktype import config, inject, sounds, winutil
+from talktype import cleanup_llm, config, inject, sounds, winutil
 from talktype.audio import Recorder
 from talktype.dictionary import Dictionary
 from talktype.engines.base import TranscriptionResult
@@ -70,6 +70,7 @@ class DictationController(QObject):
         self.media = MediaPauser()
 
         self._last_injection = ""
+        self._last_llm_error_shown = ""
         self._last_mic = ""
         self._started_via_toggle = False
 
@@ -233,6 +234,11 @@ class DictationController(QObject):
         raw = result.text
         final = self.pipeline.process(raw, result.language, app_name, window_title)
         log.info("Transcribed (%s, %.1fs): %r", result.language, duration_s, final[:120])
+
+        err = cleanup_llm.last_error
+        if err and err != self._last_llm_error_shown:
+            self._last_llm_error_shown = err
+            self._sig_toast.emit(f"AI rewrite failed — used basic cleanup instead.\n{err}")
 
         if final:
             ok = inject.inject(

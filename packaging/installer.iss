@@ -3,7 +3,7 @@
 
 #define AppName "TalkType"
 #ifndef AppVersion
-  #define AppVersion "0.3.3"
+  #define AppVersion "0.3.4"
 #endif
 
 [Setup]
@@ -42,6 +42,7 @@ Filename: "{app}\TalkType.exe"; Description: "Launch {#AppName}"; Flags: nowait 
 [UninstallDelete]
 ; Models are large; remove them. Settings/history in %APPDATA% are left for the user.
 Type: filesandordirs; Name: "{localappdata}\TalkType"
+
 
 
 
