@@ -39,6 +39,14 @@ class Transcriber:
 
         self._queue.put(job)
 
+    def unload(self) -> None:
+        """Queue a model unload on the worker thread (idle memory release)."""
+
+        def job():
+            self.router.unload_all()
+
+        self._queue.put(job)
+
     def submit(
         self,
         audio: np.ndarray,

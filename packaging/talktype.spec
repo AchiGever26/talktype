@@ -25,6 +25,13 @@ a = Analysis(
         'pynput.keyboard._win32',
         'pynput.mouse._win32',
         'keyring.backends.Windows',
+        # Media pause/resume (WinRT projection) and UIA (comtypes).
+        'winrt.windows.media.control',
+        'winrt.windows.foundation',
+        'winrt.windows.foundation.collections',
+        'comtypes',
+        'comtypes.client',
+        'comtypes.stream',
     ],
     excludes=[
         'tkinter', 'matplotlib', 'IPython', 'jedi',

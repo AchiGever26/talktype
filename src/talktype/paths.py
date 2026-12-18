@@ -51,6 +51,11 @@ def snippets_file() -> Path:
     return app_data_dir() / "snippets.json"
 
 
+def learned_file() -> Path:
+    """Correction candidates observed by auto-learn (counts, not yet promoted)."""
+    return app_data_dir() / "learned.json"
+
+
 def history_db_file() -> Path:
     return app_data_dir() / "history.db"
 

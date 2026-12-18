@@ -39,11 +39,13 @@ def resolve_device(name: str | None) -> int | None:
 class Recorder:
     """Opens the input stream only while recording (keeps the mic indicator honest)."""
 
-    def __init__(self, level_callback=None):
+    def __init__(self, level_callback=None, max_reached_callback=None):
         self._stream: sd.InputStream | None = None
         self._chunks: list[np.ndarray] = []
         self._lock = threading.Lock()
         self._level_callback = level_callback
+        self._max_reached_callback = max_reached_callback
+        self._max_notified = False
         self.max_samples = SAMPLE_RATE * 300
 
     @property
@@ -54,6 +56,7 @@ class Recorder:
         if self._stream is not None:
             return
         self.max_samples = SAMPLE_RATE * max_seconds
+        self._max_notified = False
         with self._lock:
             self._chunks = []
         self._stream = sd.InputStream(
@@ -68,10 +71,16 @@ class Recorder:
     def _callback(self, indata, frames, time_info, status) -> None:
         if status:
             log.debug("Audio status: %s", status)
+        notify_max = False
         with self._lock:
             total = sum(len(c) for c in self._chunks)
             if total < self.max_samples:
                 self._chunks.append(indata[:, 0].copy())
+            elif not self._max_notified:
+                self._max_notified = True
+                notify_max = True
+        if notify_max and self._max_reached_callback is not None:
+            self._max_reached_callback()
         if self._level_callback is not None:
             rms = float(np.sqrt(np.mean(np.square(indata))))
             self._level_callback(rms)

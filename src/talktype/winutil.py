@@ -53,6 +53,51 @@ def foreground_app_name() -> str:
     return ""
 
 
+class _POWER_THROTTLING_STATE(ctypes.Structure):
+    _fields_ = [
+        ("Version", wintypes.ULONG),
+        ("ControlMask", wintypes.ULONG),
+        ("StateMask", wintypes.ULONG),
+    ]
+
+
+_PROCESS_POWER_THROTTLING_CURRENT_VERSION = 1
+_PROCESS_POWER_THROTTLING_EXECUTION_SPEED = 0x1
+_ProcessPowerThrottling = 4  # PROCESS_INFORMATION_CLASS
+
+
+def set_eco_mode(enabled: bool) -> None:
+    """Windows EcoQoS: let the OS run us efficiently while idle (Task Manager
+    shows a green leaf). Cleared again before transcription work."""
+    try:
+        state = _POWER_THROTTLING_STATE(
+            _PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+            _PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+            _PROCESS_POWER_THROTTLING_EXECUTION_SPEED if enabled else 0,
+        )
+        kernel32.SetProcessInformation(
+            kernel32.GetCurrentProcess(),
+            _ProcessPowerThrottling,
+            ctypes.byref(state),
+            ctypes.sizeof(state),
+        )
+    except Exception:
+        log.debug("EcoQoS not available", exc_info=True)
+
+
+def default_input_device_name() -> str:
+    """Name of the input device recordings will use right now."""
+    try:
+        import sounddevice as sd
+
+        idx = sd.default.device[0]
+        if idx is None or idx < 0:
+            return ""
+        return sd.query_devices(idx)["name"]
+    except Exception:
+        return ""
+
+
 def _startup_command() -> str:
     if getattr(sys, "frozen", False):
         return f'"{sys.executable}"'

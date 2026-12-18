@@ -22,8 +22,16 @@ Inspired by the best of OpenFlow and Wispr Flow but free forever, open source, a
   - **Ollama** — runs locally on your PC, nothing leaves your machine (requires [Ollama](https://ollama.com))
   - **OpenAI / Anthropic / Groq** — bring your own API key. ⚠️ These send your dictated *text* (never audio) to the provider's servers; the settings screen warns you before you turn it on
   - *Planned:* Windows **Phi Silica** (the built-in on-device rewrite model on Copilot+ PCs) once Microsoft's GPU/CPU rollout stabilizes
+- **Spoken corrections** — say "scratch that", "no wait" (or "מחק את זה") and the phrase you just said is removed before the text is inserted
+- **Learns from your edits** — fix the same word twice after pasting and it's added to the dictionary automatically (all local; password fields are never read)
 - **Custom dictionary** — teach it names and jargon ("pie side six" → "PySide6")
 - **Voice snippets** — say "my sign off" and your saved template is inserted; supports `{rest}`, `{date}`, `{time}`, `{clipboard}`
+- **Cleanup strength per app type** — Full / Light / Off, separately for chat, email, terminals and AI assistants
+- **Paste-again hotkey** — `Ctrl+Alt+V` re-inserts your last dictation if a paste didn't land; TalkType tells you when that happens
+- **Pauses your music while you talk** — and resumes it right after
+- **Light on memory when idle** — the speech models are freed after 15 idle minutes (configurable) and reload while you speak
+- **Mic sanity alerts** — silent-mic warning, mic-switch notice, wrong-language hint
+- **Stats** — words dictated, average speed, estimated time saved vs. typing (local, in Settings → Stats)
 - **Searchable history** — full-text search over past dictations, stored locally in SQLite
 - **No account. No telemetry. No subscription.**
 
@@ -90,7 +98,7 @@ Run tests with `pytest`, lint with `ruff check src tests`.
 
 - Text can't be injected into **elevated (admin) windows** — Windows blocks this by design. The text is copied to the clipboard instead.
 - Language auto-detection is per-dictation, not mid-sentence (mixed sentences like Hebrew-with-English-terms are handled fine by the models themselves).
-- The first dictation after startup takes a few extra seconds while the model loads.
+- The first dictation after startup — or after the idle memory release — takes a few extra seconds while the models load (loading starts the moment you press the hotkey, so talking longer hides it).
 
 ## License
 

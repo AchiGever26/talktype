@@ -14,6 +14,27 @@ STANDARD, CHAT, EMAIL, TERMINAL, PROMPT = "standard", "chat", "email", "terminal
 
 STYLES = (STANDARD, CHAT, EMAIL, TERMINAL, PROMPT)
 
+# How much cleanup a style gets: "full" (all rules), "light" (punctuation
+# normalization only), "off" (raw transcript, dictionary/snippets still apply).
+CLEANUP_LEVELS = ("full", "light", "off")
+
+
+def cleanup_level(settings: Settings, style: str) -> str:
+    level = (settings.style_cleanup_levels or {}).get(style, "full")
+    return level if level in CLEANUP_LEVELS else "full"
+
+
+def apply_cleanup_level(settings: Settings, level: str) -> Settings:
+    """Narrow the cleanup settings to the chosen level."""
+    if level == "light":
+        return dataclasses.replace(
+            settings, remove_fillers=False, fix_casing=False, spoken_punctuation=False,
+            trailing_period="keep",
+        )
+    if level == "off":
+        return dataclasses.replace(settings, cleanup_enabled=False, llm_enabled=False)
+    return settings
+
 # Built-in exe -> style mapping (lowercase exe names).
 DEFAULT_APP_STYLES: dict[str, str] = {
     # chat: casual, short messages — drop the stiff trailing period

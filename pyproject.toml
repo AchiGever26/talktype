@@ -33,6 +33,13 @@ dependencies = [
     "numpy>=1.24",
     "keyring>=24",
     "httpx>=0.27",
+    # UI Automation (paste verification + learn-from-edits), Windows only.
+    "comtypes>=1.4; sys_platform == 'win32'",
+    # Windows media sessions (pause music while dictating), Windows only.
+    "winrt-runtime>=2.2; sys_platform == 'win32'",
+    "winrt-Windows.Media.Control>=2.2; sys_platform == 'win32'",
+    "winrt-Windows.Foundation>=2.2; sys_platform == 'win32'",
+    "winrt-Windows.Foundation.Collections>=2.2; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]

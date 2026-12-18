@@ -98,6 +98,44 @@ class History:
             )
             return self._rows(cur)
 
+    def stats(self, typing_wpm: int = 40) -> dict:
+        """Lifetime numbers for the Stats tab. All computed locally.
+
+        Time saved = how long the words would take to type at `typing_wpm`
+        minus the time actually spent speaking (never negative).
+        """
+        cur = self.conn.execute(
+            "SELECT app_name, language, duration_ms, final_text FROM dictations"
+        )
+        total_words = 0
+        total_ms = 0
+        count = 0
+        per_app: dict[str, int] = {}
+        per_language: dict[str, int] = {}
+        for app_name, language, duration_ms, final_text in cur.fetchall():
+            words = len((final_text or "").split())
+            total_words += words
+            total_ms += duration_ms or 0
+            count += 1
+            app = (app_name or "unknown").lower()
+            per_app[app] = per_app.get(app, 0) + words
+            lang = language or "?"
+            per_language[lang] = per_language.get(lang, 0) + 1
+        speaking_minutes = total_ms / 60000
+        avg_wpm = (total_words / speaking_minutes) if speaking_minutes > 0.05 else 0.0
+        typing_minutes = total_words / typing_wpm if typing_wpm else 0.0
+        return {
+            "dictations": count,
+            "words": total_words,
+            "speaking_minutes": speaking_minutes,
+            "avg_wpm": avg_wpm,
+            "saved_minutes": max(0.0, typing_minutes - speaking_minutes),
+            "per_app": sorted(per_app.items(), key=lambda kv: kv[1], reverse=True),
+            "per_language": sorted(
+                per_language.items(), key=lambda kv: kv[1], reverse=True
+            ),
+        }
+
     def delete(self, entry_id: int) -> None:
         self.conn.execute("DELETE FROM dictations WHERE id = ?", (entry_id,))
         self.conn.commit()

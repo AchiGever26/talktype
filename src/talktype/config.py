@@ -23,10 +23,13 @@ class Settings:
     hotkey: str = "ctrl+cmd"
     hotkey_mode: str = "hold"  # "hold" (tap toggles, hold is push-to-talk) or "toggle"
     language_hotkey: str = "ctrl+alt+l"  # cycles auto -> enabled languages
+    repaste_hotkey: str = "ctrl+alt+v"  # re-inserts the last dictation
 
     # Audio
     input_device: str | None = None  # None = system default; else device name
     max_recording_seconds: int = 300
+    pause_media: bool = True  # pause playing music/video while dictating
+    mic_alerts: bool = True  # toasts for silent mic / mic switch / wrong language
 
     # Language / engines
     language_mode: str = "auto"  # "auto" or a language code like "en", "he"
@@ -35,12 +38,21 @@ class Settings:
     whisper_model: str = "base"  # fallback/multilingual model size
     device: str = "auto"  # "auto", "cpu", "cuda"
     enabled_languages: list[str] = field(default_factory=lambda: ["en"])
+    # Free the loaded speech models after this many minutes without dictating
+    # (0 = keep them in RAM forever for instant starts).
+    unload_after_minutes: int = 15
 
     # Cleanup
     cleanup_enabled: bool = True
     # Adapt output to the target app (chat / email / terminal styles).
     context_formatting: bool = True
     app_style_overrides: dict[str, str] = field(default_factory=dict)
+    # Per-style cleanup level: "full" (default), "light" (punctuation only), "off".
+    style_cleanup_levels: dict[str, str] = field(default_factory=dict)
+    # Spoken self-corrections: "scratch that", "no wait", "מחק את זה"…
+    backtrack_enabled: bool = True
+    # Learn from your edits: promote repeated corrections into the dictionary.
+    auto_learn_words: bool = True
     remove_fillers: bool = True
     fix_casing: bool = True
     spoken_punctuation: bool = False

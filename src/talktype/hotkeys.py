@@ -85,6 +85,7 @@ class HotkeyListener:
         on_cancel: Callable[[], None],
         is_active: Callable[[], bool],
         on_language_switch: Callable[[], None] | None = None,
+        on_repaste: Callable[[], None] | None = None,
     ):
         self.on_press_start = on_press_start
         self.on_release_stop = on_release_stop
@@ -92,23 +93,32 @@ class HotkeyListener:
         self.on_cancel = on_cancel
         self.is_active = is_active
         self.on_language_switch = on_language_switch
+        self.on_repaste = on_repaste
 
         self.combo: set = set()
         self.mode = "hold"
         self.lang_combo: set = set()
         self._lang_fired = False
+        self.repaste_combo: set = set()
+        self._repaste_fired = False
         self._down: set = set()
         self._combo_down_at: float | None = None
         self._started_by_hold = False
         self._lock = threading.Lock()
         self._listener: keyboard.Listener | None = None
 
-    def configure(self, combo: str, mode: str, language_combo: str = "") -> None:
+    def configure(
+        self, combo: str, mode: str, language_combo: str = "", repaste_combo: str = ""
+    ) -> None:
         with self._lock:
             self.combo = parse_combo(combo)
             self.mode = mode
             self.lang_combo = parse_combo(language_combo) if language_combo else set()
-        log.info("Hotkey set to %r (%s mode), language switch %r", combo, mode, language_combo)
+            self.repaste_combo = parse_combo(repaste_combo) if repaste_combo else set()
+        log.info(
+            "Hotkey set to %r (%s mode), language switch %r, repaste %r",
+            combo, mode, language_combo, repaste_combo,
+        )
 
     def start(self) -> None:
         self._listener = keyboard.Listener(on_press=self._on_press, on_release=self._on_release)
@@ -141,6 +151,15 @@ class HotkeyListener:
                 self._lang_fired = True
                 self.on_language_switch()
                 return
+            if (
+                self.repaste_combo
+                and self.on_repaste is not None
+                and self.repaste_combo.issubset(self._down)
+                and not self._repaste_fired
+            ):
+                self._repaste_fired = True
+                self.on_repaste()
+                return
             if self._combo_satisfied() and self._combo_down_at is None:
                 self._combo_down_at = time.monotonic()
                 if self.mode == "hold":
@@ -156,6 +175,8 @@ class HotkeyListener:
             self._down.discard(key)
             if self._lang_fired and not self.lang_combo.issubset(self._down):
                 self._lang_fired = False
+            if self._repaste_fired and not self.repaste_combo.issubset(self._down):
+                self._repaste_fired = False
             if self._combo_down_at is not None and not self._combo_satisfied():
                 held_for = time.monotonic() - self._combo_down_at
                 self._combo_down_at = None

@@ -106,6 +106,23 @@ class LanguageRouter:
                 result.language = language
             return result
 
+    def unload_all(self) -> None:
+        """Free every loaded model (idle memory release); they lazy-reload on use."""
+        with self._lock:
+            if not self._engines and self._lid is None:
+                return
+            for engine in self._engines.values():
+                engine.unload()
+            self._engines.clear()
+            if self._lid is not None:
+                self._lid.unload()
+                self._lid = None
+        log.info("Unloaded all speech models (idle)")
+
+    @property
+    def loaded(self) -> bool:
+        return bool(self._engines) or self._lid is not None
+
     def preload(self) -> None:
         """Warm the engines for the user's enabled languages (call on worker thread)."""
         with self._lock:

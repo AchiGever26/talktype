@@ -6,7 +6,7 @@ adjusts the cleanup style so identical speech comes out appropriately.
 
 import logging
 
-from talktype import cleanup_llm, cleanup_rules, formatting
+from talktype import backtrack, cleanup_llm, cleanup_rules, formatting
 from talktype.config import Settings
 from talktype.dictionary import Dictionary
 from talktype.snippets import Snippets
@@ -39,7 +39,13 @@ class Pipeline:
             if style != formatting.STANDARD:
                 log.debug("Formatting style %r for %r (%r)", style, app_name, window_title)
         settings = formatting.effective_settings(self.settings, style)
-        text = self.dictionary.apply(raw_text)
+        settings = formatting.apply_cleanup_level(
+            settings, formatting.cleanup_level(self.settings, style)
+        )
+        text = raw_text
+        if settings.backtrack_enabled:
+            text = backtrack.apply(text, language)
+        text = self.dictionary.apply(text)
         text = cleanup_rules.clean(text, language, settings)
         if settings.llm_enabled:
             text = cleanup_llm.rewrite(text, settings, hint=formatting.llm_hint(style))

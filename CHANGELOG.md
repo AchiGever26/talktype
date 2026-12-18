@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.2.0 — 2026-12-18
+
+- **Spoken corrections**: say "scratch that", "no wait", "forget that" (or in
+  Hebrew "מחק את זה", "רגע לא"…) and the phrase you just said is removed before
+  the text is inserted. Rule-based and fully local. Toggle in Settings → Cleanup.
+- **Memory release when idle**: after 15 minutes without dictating (adjustable,
+  0 = never), the speech models (~1.5 GB) are freed and reload automatically
+  while you speak; Windows also runs the idle app in efficiency mode (EcoQoS).
+- **Learn from your edits**: a few seconds after a paste, TalkType re-reads the
+  text box; a correction you make twice (a name, a Hebrew term) is added to the
+  dictionary automatically. All local; password fields are never read.
+- **Paste verification + paste-again hotkey**: if the text didn't land (admin
+  windows, picky apps), you're told — and `Ctrl+Alt+V` (configurable) re-inserts
+  the last dictation anywhere.
+- **Pauses your music/video while you dictate** and resumes it right after
+  (only sessions that were actually playing are touched).
+- **Cleanup strength per app type**: Full / Light (punctuation only) / Off (raw),
+  separately for chat, email, terminals, AI assistants, and everything else.
+- **Mic sanity alerts**: silent microphone, microphone switched, and a hint when
+  a pinned language looks wrong for what you said.
+- **Stats tab**: words dictated, speaking time, average words/minute, estimated
+  time saved vs. typing, top apps — computed locally from your history.
+- **Audio cues**: distinct start / stop / cancel / hands-free sounds, and a
+  heads-up toast when the maximum recording length is reached.
+
 ## 0.1.1 — 2026-08-03
 
 - **Context-aware formatting**: output adapts to the target app — casual in chat

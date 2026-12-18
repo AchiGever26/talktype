@@ -74,6 +74,7 @@ class SettingsWindow(QWidget):
         self.tabs.addTab(self._snippets_tab(), "Snippets")
         self.history_view = HistoryView(controller)
         self.tabs.addTab(self.history_view, "History")
+        self.tabs.addTab(self._stats_tab(), "Stats")
         self.tabs.addTab(self._about_tab(), "About")
 
     # ---- helpers ----
@@ -111,6 +112,13 @@ class SettingsWindow(QWidget):
             "", QLabel("Cycles Auto-detect → your languages; shows the choice on screen.")
         )
 
+        repaste = HotkeyEdit(self.settings.repaste_hotkey)
+        repaste.combo_changed.connect(lambda c: self._apply(repaste_hotkey=c))
+        form.addRow("Paste-again hotkey:", repaste)
+        form.addRow(
+            "", QLabel("Re-inserts your last dictation — handy when a paste didn't land.")
+        )
+
         mic = QComboBox()
         mic.addItem("System default", None)
         for name in audio.list_input_devices():
@@ -130,6 +138,32 @@ class SettingsWindow(QWidget):
             lambda i: self._apply(injection_method=method.itemData(i))
         )
         form.addRow("Insert text by:", method)
+
+        pause_media = QCheckBox("Pause music/video while dictating (resumes after)")
+        pause_media.setChecked(self.settings.pause_media)
+        pause_media.toggled.connect(lambda v: self._apply(pause_media=v))
+        form.addRow("", pause_media)
+
+        mic_alerts = QCheckBox("Alert me about mic problems (silent mic, mic switched…)")
+        mic_alerts.setChecked(self.settings.mic_alerts)
+        mic_alerts.toggled.connect(lambda v: self._apply(mic_alerts=v))
+        form.addRow("", mic_alerts)
+
+        unload = QSpinBox()
+        unload.setRange(0, 720)
+        unload.setSpecialValueText("Never (always instant)")
+        unload.setSuffix(" min")
+        unload.setValue(self.settings.unload_after_minutes)
+        unload.valueChanged.connect(lambda v: self._apply(unload_after_minutes=v))
+        form.addRow("Free memory after idle:", unload)
+        form.addRow(
+            "",
+            QLabel(
+                "Releases the speech models (≈1.5 GB) after this long without dictating.\n"
+                "They reload while you speak, so the first dictation after a break may\n"
+                "take a few extra seconds."
+            ),
+        )
 
         indicator = QCheckBox("Show the on-screen recording indicator")
         indicator.setChecked(self.settings.show_indicator)
@@ -305,6 +339,62 @@ class SettingsWindow(QWidget):
         context.setChecked(self.settings.context_formatting)
         context.toggled.connect(lambda v: self._apply(context_formatting=v))
         form.addRow("", context)
+
+        backtrack = QCheckBox(
+            'Spoken corrections: "scratch that", "no wait", "מחק את זה"…'
+        )
+        backtrack.setToolTip(
+            "Say \"scratch that\" (or \"no wait\", \"forget that\"…) and the phrase\n"
+            "you just said is removed before the text is inserted."
+        )
+        backtrack.setChecked(self.settings.backtrack_enabled)
+        backtrack.toggled.connect(lambda v: self._apply(backtrack_enabled=v))
+        form.addRow("", backtrack)
+
+        learn = QCheckBox("Learn from my edits (adds repeated fixes to the dictionary)")
+        learn.setToolTip(
+            "A few seconds after a dictation is pasted, TalkType re-reads that text\n"
+            "box. If you corrected a word, the fix is remembered; a fix seen twice\n"
+            "is added to the dictionary automatically. Everything stays on this PC;\n"
+            "password fields are never read."
+        )
+        learn.setChecked(self.settings.auto_learn_words)
+        learn.toggled.connect(lambda v: self._apply(auto_learn_words=v))
+        form.addRow("", learn)
+
+        levels_group = QGroupBox("Cleanup strength per app type")
+        lform = QFormLayout(levels_group)
+        lform.addRow(
+            QLabel(
+                "Full = all rules; Light = tidy punctuation only; Off = raw transcript\n"
+                "(dictionary and snippets still apply)."
+            )
+        )
+        from talktype import formatting as _fmt
+
+        style_labels = {
+            _fmt.STANDARD: "Everything else",
+            _fmt.CHAT: "Chat apps",
+            _fmt.EMAIL: "Email",
+            _fmt.TERMINAL: "Terminals",
+            _fmt.PROMPT: "AI assistants",
+        }
+        for style in _fmt.STYLES:
+            combo = QComboBox()
+            combo.addItem("Full cleanup", "full")
+            combo.addItem("Light (punctuation only)", "light")
+            combo.addItem("Off (raw)", "off")
+            idx2 = combo.findData(_fmt.cleanup_level(self.settings, style))
+            combo.setCurrentIndex(idx2 if idx2 >= 0 else 0)
+
+            def _level_changed(i, style=style, combo=combo):
+                levels = dict(self.settings.style_cleanup_levels)
+                levels[style] = combo.itemData(i)
+                self._apply(style_cleanup_levels=levels)
+
+            combo.currentIndexChanged.connect(_level_changed)
+            lform.addRow(style_labels[style] + ":", combo)
+        form.addRow(levels_group)
 
         group = QGroupBox("AI rewrite (optional, off by default)")
         gform = QFormLayout(group)
@@ -503,6 +593,46 @@ class SettingsWindow(QWidget):
         self.controller.snippets.items = items
         self.controller.snippets.save()
 
+    def _stats_tab(self) -> QWidget:
+        tab = QWidget()
+        layout = QVBoxLayout(tab)
+        self._stats_label = QLabel()
+        self._stats_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self._stats_label.setWordWrap(True)
+        layout.addWidget(self._stats_label)
+        layout.addStretch()
+        self._refresh_stats()
+        return tab
+
+    def _refresh_stats(self) -> None:
+        history = self.controller.history
+        if history is None:
+            self._stats_label.setText("<p>History is turned off — no stats to show.</p>")
+            return
+        try:
+            s = history.stats()
+        except Exception:
+            log.exception("Stats failed")
+            self._stats_label.setText("<p>Couldn't read the history database.</p>")
+            return
+        hours, minutes = divmod(int(s["speaking_minutes"]), 60)
+        saved_h, saved_m = divmod(int(s["saved_minutes"]), 60)
+        apps = "".join(
+            f"<tr><td>{app}</td><td align='right'>{words:,}</td></tr>"
+            for app, words in s["per_app"][:8]
+        )
+        langs = ", ".join(f"{lang}: {n}" for lang, n in s["per_language"])
+        self._stats_label.setText(
+            "<h3>Your dictation stats (all local)</h3>"
+            f"<p><b>{s['words']:,}</b> words across <b>{s['dictations']:,}</b> dictations<br>"
+            f"Speaking time: <b>{hours}h {minutes}m</b> &nbsp;·&nbsp; "
+            f"Average speed: <b>{s['avg_wpm']:.0f} words/min</b><br>"
+            f"Estimated time saved vs. typing (40 wpm): <b>{saved_h}h {saved_m}m</b></p>"
+            f"<p>Languages — {langs or '—'}</p>"
+            "<h4>Top apps (words dictated)</h4>"
+            f"<table cellpadding='3'>{apps or '<tr><td>—</td></tr>'}</table>"
+        )
+
     def _about_tab(self) -> QWidget:
         tab = QWidget()
         layout = QVBoxLayout(tab)
@@ -530,6 +660,7 @@ class SettingsWindow(QWidget):
             self._lang_combo.blockSignals(True)
             self._lang_combo.setCurrentIndex(idx)
             self._lang_combo.blockSignals(False)
+        self._refresh_stats()
         super().showEvent(event)
 
     def show_and_raise(self) -> None:
