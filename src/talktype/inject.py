@@ -296,6 +296,14 @@ def inject_via_typing(text: str, interkey_delay_ms: int = 2) -> bool:
     return True
 
 
+def inject_via_uia(text: str) -> bool:
+    """Direct insertion through UI Automation — the clipboard is never touched.
+    Returns False when the focused field doesn't support it."""
+    from . import uia
+
+    return uia.insert_text_at_caret(text)
+
+
 def inject(text: str, method: str = "clipboard", paste_delay_ms: int = 150) -> bool:
     """Insert text at the focused cursor. Returns False if nothing could be injected
     (callers should then leave the text on the clipboard and notify the user)."""
@@ -304,6 +312,13 @@ def inject(text: str, method: str = "clipboard", paste_delay_ms: int = 150) -> b
     try:
         if method == "typing":
             return inject_via_typing(text)
+        if method == "uia":
+            try:
+                if inject_via_uia(text):
+                    return True
+            except Exception:
+                log.debug("UIA injection errored; pasting instead", exc_info=True)
+            log.info("Direct insertion unavailable in this field - pasting instead")
         return inject_via_clipboard(text, paste_delay_ms)
     except Exception:
         log.exception("Text injection failed")

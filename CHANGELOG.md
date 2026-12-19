@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0 — 2026-12-19
+
+- **New insertion method: Direct (no clipboard).** Settings → General →
+  "Insert text by" now offers Direct insertion through Windows UI Automation:
+  the dictation is written straight into the focused field at the caret
+  (replacing any selection), and your clipboard is never touched. Every write
+  is read back and verified; a field that can't take it (or silently ignores
+  the write, as Windows 11 Notepad sometimes does) automatically gets the
+  usual clipboard paste instead, so dictation always lands. Paste remains the
+  default method.
+
 ## 0.3.9 — 2026-12-18
 
 - The mixed-clip check now also listens to the **first** 10 seconds: an

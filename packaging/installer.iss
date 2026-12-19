@@ -3,7 +3,7 @@
 
 #define AppName "TalkType"
 #ifndef AppVersion
-  #define AppVersion "0.3.9"
+  #define AppVersion "0.4.0"
 #endif
 
 [Setup]

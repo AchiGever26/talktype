@@ -150,8 +150,9 @@ class SettingsWindow(QWidget):
 
         method = QComboBox()
         method.addItem("Paste (recommended)", "clipboard")
+        method.addItem("Direct — clipboard untouched (pastes if a field can't)", "uia")
         method.addItem("Type character-by-character", "typing")
-        method.setCurrentIndex(0 if self.settings.injection_method == "clipboard" else 1)
+        method.setCurrentIndex(max(0, method.findData(self.settings.injection_method)))
         method.currentIndexChanged.connect(
             lambda i: self._apply(injection_method=method.itemData(i))
         )

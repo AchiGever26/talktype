@@ -73,7 +73,7 @@ class Settings:
     )
 
     # Injection
-    injection_method: str = "clipboard"  # "clipboard" or "typing"
+    injection_method: str = "clipboard"  # "clipboard", "uia" (direct, paste fallback) or "typing"
     paste_delay_ms: int = 150
 
     # History
