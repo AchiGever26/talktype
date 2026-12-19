@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.1 — 2026-12-19
+
+- **No more doubled text with Direct insertion.** Fields that accept a direct
+  write but then normalize it (Chromium-based apps such as Claude desktop and
+  WhatsApp swap spaces for non-breaking spaces) were judged "failed", so the
+  paste fallback inserted the dictation a second time. Fallback now fires only
+  when the field provably ignored the write.
+- **Short mixed-language clips are detected again.** The Hebrew/English edge
+  scan only ran on clips longer than 12 seconds, so a 7–11 second
+  English-then-Hebrew dictation was transcribed as English only (garbling the
+  Hebrew). Any clip over ~6 seconds now gets an edge scan of up to half its
+  length.
+
 ## 0.4.0 — 2026-12-19
 
 - **New insertion method: Direct (no clipboard).** Settings → General →

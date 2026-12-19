@@ -59,6 +59,15 @@ def test_english_first_with_hebrew_tail_prefers_hebrew_engine():
     assert r.detect_language(LONG_AUDIO) == "he"
 
 
+def test_short_mixed_clip_tail_scan_catches_hebrew():
+    # Regression: a 10 s English-then-Hebrew clip was routed pure-English
+    # because the tail scan only ran on clips over 12 s; now any clip over
+    # ~6 s gets an edge scan of up to half its length.
+    ten_seconds = np.zeros(10 * 16000, dtype=np.float32)
+    r = _router("en", {"en": 0.9, "he": 0.08}, tail_probs={"he": 0.9, "en": 0.05})
+    assert r._detect(ten_seconds) == ("he", True)
+
+
 def test_long_pure_english_still_english():
     r = _router("en", {"en": 0.9, "he": 0.05}, tail_probs={"en": 0.95, "he": 0.02})
     assert r.detect_language(LONG_AUDIO) == "en"

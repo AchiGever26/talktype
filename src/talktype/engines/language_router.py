@@ -89,6 +89,20 @@ class LanguageRouter:
     def detect_language(self, audio: np.ndarray) -> str:
         return self._detect(audio)[0]
 
+    def _edge_probs(self, audio: np.ndarray, edge: str) -> dict[str, float]:
+        """Language scores for just the start or end of the clip.
+
+        A clip that starts in one language drowns out a switch later on, so a
+        code-switched edge never moves the whole-clip score. Listen to up to
+        10 s — but never more than half the clip, so the window stays on one
+        side of the switch. Clips under ~6 s are left to the whole-clip score."""
+        if len(audio) <= 6 * SAMPLE_RATE:
+            return {}
+        span = min(10 * SAMPLE_RATE, len(audio) // 2)
+        seg = audio[:span] if edge == "head" else audio[-span:]
+        _lang, probs = self._lid_engine().detect_language_scores(seg)
+        return probs
+
     def _detect(self, audio: np.ndarray) -> tuple[str, bool]:
         """Best single language for the clip, plus whether it looks mixed."""
         enabled = self.settings.enabled_languages
@@ -96,15 +110,8 @@ class LanguageRouter:
             return enabled[0], False
         lid = self._lid_engine()
         lang, probs = lid.detect_language_scores(audio)
-        tail_probs: dict[str, float] = {}
-        if "he" in enabled and len(audio) > 12 * SAMPLE_RATE:
-            # A clip that starts in one language drowns out a switch later on,
-            # so a code-switched tail never moves the whole-clip score. Listen
-            # to the last 10 s separately — in a mixed clip it is usually pure.
-            _tail_lang, tail_probs = lid.detect_language_scores(
-                audio[-10 * SAMPLE_RATE :]
-            )
         if "he" in enabled and lang != "he":
+            tail_probs = self._edge_probs(audio, "tail")
             p_he = max(probs.get("he", 0.0), tail_probs.get("he", 0.0))
             if p_he >= MIXED_HEBREW_THRESHOLD:
                 log.info(
@@ -115,13 +122,10 @@ class LanguageRouter:
                 )
                 return "he", True
         elif lang == "he" and "en" in enabled:
-            head_probs: dict[str, float] = {}
-            if len(audio) > 12 * SAMPLE_RATE:
-                # Mirror of the tail check: an English opening before a Hebrew
-                # body leaves no English in the tail or the whole-clip score.
-                _head_lang, head_probs = lid.detect_language_scores(
-                    audio[: 10 * SAMPLE_RATE]
-                )
+            # Mirror checks: an English opening (or ending) before/after a
+            # Hebrew body leaves little English in the whole-clip score.
+            tail_probs = self._edge_probs(audio, "tail")
+            head_probs = self._edge_probs(audio, "head")
             p_en = max(
                 probs.get("en", 0.0),
                 tail_probs.get("en", 0.0),

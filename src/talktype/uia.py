@@ -86,8 +86,9 @@ def read_focused_text() -> str | None:
             pass
 
 
-def _normalize_newlines(s: str) -> str:
-    return s.replace("\r\n", "\n").replace("\r", "\n")
+def _loose(s: str) -> str:
+    """Comparison form that ignores a field's own cosmetic rewrites."""
+    return s.replace("\r\n", "\n").replace("\r", "\n").replace("\u00a0", " ")
 
 
 def splice(value: str, start: int, end: int, text: str) -> tuple[str, int]:
@@ -158,11 +159,17 @@ def insert_text_at_caret(text: str) -> bool:
         value_pattern.SetValue(new_value)
 
         # Verify it stuck: some controls (Windows 11 Notepad among them)
-        # accept SetValue without error and silently ignore it.
+        # accept SetValue without error and silently ignore it. Fall back ONLY
+        # when the document is provably unchanged — a changed-but-not-identical
+        # document means the field took the write and normalized it (Chromium
+        # fields swap spaces for non-breaking spaces, for example), and pasting
+        # on top of that would insert the dictation twice.
         applied = text_pattern.DocumentRange.GetText(-1) or ""
-        if _normalize_newlines(applied) != _normalize_newlines(new_value):
+        if _loose(applied) == _loose(full):
             log.debug("UIA SetValue did not apply; falling back")
             return False
+        if _loose(applied) != _loose(new_value):
+            log.debug("UIA SetValue applied with field-side normalization")
 
         # Put the caret right after what we inserted. Best-effort: if the
         # control refuses, the text is still in place.
